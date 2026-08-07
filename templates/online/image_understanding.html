@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>图片理解</title>
+    <link href="{{ url_for('static', filename='css/bootstrap.min.css') }}" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/font-awesome.min.css') }}">
+    <style>
+        :root {
+            --primary-color: #4f46e5;
+            --primary-dark: #3730a3;
+            --accent-color: #10b981;
+            --light-bg: #f8fafc;
+            --card-bg: #ffffff;
+            --border-color: #e2e8f0;
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --text-muted: #94a3b8;
+        }
+
+        body {
+            background: var(--light-bg);
+            color: var(--text-primary);
+            padding: 18px;
+        }
+
+        .card {
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+        }
+
+        .card-header {
+            background: linear-gradient(135deg, #ffffff 0%, #f1f5f9 100%);
+            border-bottom: 1px solid var(--border-color);
+            border-radius: 10px 10px 0 0 !important;
+        }
+
+        .form-label {
+            color: #334155;
+            font-size: 0.84rem;
+            font-weight: 650;
+        }
+
+        .form-control,
+        .form-select {
+            border-color: #cbd5e1;
+            border-radius: 8px;
+        }
+
+        .form-control:focus,
+        .form-select:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 0.18rem rgba(79, 70, 229, 0.14);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary-color), var(--primary-dark));
+            border-color: var(--primary-color);
+            font-weight: 650;
+        }
+
+        .btn-outline-primary,
+        .btn-outline-secondary {
+            border-radius: 8px;
+            font-weight: 650;
+        }
+
+        .work-grid {
+            display: grid;
+            grid-template-columns: minmax(320px, 0.9fr) minmax(420px, 1.1fr);
+            gap: 14px;
+            align-items: start;
+        }
+
+        .preview-box {
+            min-height: 280px;
+            border: 1px dashed #b8c5d6;
+            border-radius: 10px;
+            background: #f8fafc;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        .preview-box img {
+            max-width: 100%;
+            max-height: 420px;
+            object-fit: contain;
+        }
+
+        .preview-empty {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+
+        .result-box,
+        .log-box {
+            min-height: 180px;
+            max-height: 420px;
+            overflow: auto;
+            border-radius: 8px;
+            background: #0f1724;
+            color: #d8e3f1;
+            border: 1px solid #213149;
+            padding: 12px;
+            white-space: pre-wrap;
+            word-break: break-word;
+            font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+            font-size: 0.88rem;
+            line-height: 1.55;
+        }
+
+        .result-box:empty::before,
+        .log-box:empty::before {
+            content: "等待操作...";
+            color: #8ba0bb;
+        }
+
+        .param-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(120px, 1fr));
+            gap: 10px;
+        }
+
+        .small-note {
+            color: var(--text-secondary);
+            font-size: 0.78rem;
+        }
+
+        @media (max-width: 980px) {
+            body {
+                padding: 12px;
+            }
+
+            .work-grid,
+            .param-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="work-grid">
+        <div>
+            <div class="card mb-3">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-image me-2"></i>图片理解</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-8">
+                            <label class="form-label" for="wsBaseUrl">WS 服务地址</label>
+                            <input type="text" class="form-control" id="wsBaseUrl" value="wss://spark-api.cn-huabei-1.xf-yun.com/v2.1/image">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="domain">Domain</label>
+                            <input type="text" class="form-control" id="domain" value="imagev3">
+                        </div>
+                    </div>
+
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-4">
+                            <label class="form-label" for="appId">APPID</label>
+                            <input type="text" class="form-control" id="appId" autocomplete="off">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="apiKey">API Key</label>
+                            <input type="text" class="form-control" id="apiKey" autocomplete="off">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="apiSecret">API Secret</label>
+                            <input type="password" class="form-control" id="apiSecret" autocomplete="off">
+                        </div>
+                    </div>
+
+                    <div class="mb-2">
+                        <label class="form-label" for="prompt">提示词</label>
+                        <textarea class="form-control" id="prompt" rows="4">请描述这张图片的内容，并提取其中重要信息。</textarea>
+                    </div>
+
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-6">
+                            <label class="form-label" for="imageFile">上传图片</label>
+                            <input type="file" class="form-control" id="imageFile" accept="image/*">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="imageUrl">图片链接</label>
+                            <input type="url" class="form-control" id="imageUrl" placeholder="https://example.com/image.png">
+                        </div>
+                    </div>
+
+                    <div class="param-grid mb-3">
+                        <div>
+                            <label class="form-label" for="temperature">temperature</label>
+                            <input type="number" class="form-control" id="temperature" min="0" max="1" step="0.1" value="0.5">
+                        </div>
+                        <div>
+                            <label class="form-label" for="topK">top_k</label>
+                            <input type="number" class="form-control" id="topK" min="1" max="6" step="1" value="4">
+                        </div>
+                        <div>
+                            <label class="form-label" for="maxTokens">max_tokens</label>
+                            <input type="number" class="form-control" id="maxTokens" min="1" max="8192" step="1" value="2028">
+                        </div>
+                        <div>
+                            <label class="form-label" for="auditing">auditing</label>
+                            <select class="form-select" id="auditing">
+                                <option value="default" selected>default</option>
+                                <option value="strict">strict</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <button type="button" class="btn btn-primary" id="runBtn"><i class="fas fa-play me-1"></i>开始理解</button>
+                        <button type="button" class="btn btn-outline-primary" id="saveBtn"><i class="fas fa-save me-1"></i>保存配置</button>
+                        <button type="button" class="btn btn-outline-secondary" id="clearBtn"><i class="fas fa-eraser me-1"></i>清空结果</button>
+                        <span class="small-note" id="status"></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">图片预览</div>
+                <div class="card-body">
+                    <div class="preview-box" id="previewBox">
+                        <span class="preview-empty">选择图片或填写图片链接后预览</span>
+                    </div>
+                    <div class="small-note mt-2" id="imageMeta"></div>
+                </div>
+            </div>
+        </div>
+
+        <div>
+            <div class="card mb-3">
+                <div class="card-header">理解结果</div>
+                <div class="card-body">
+                    <pre class="result-box mb-0" id="result"></pre>
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-header">调试日志</div>
+                <div class="card-body">
+                    <pre class="log-box mb-0" id="log"></pre>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            const els = {
+                wsBaseUrl: document.getElementById('wsBaseUrl'),
+                domain: document.getElementById('domain'),
+                appId: document.getElementById('appId'),
+                apiKey: document.getElementById('apiKey'),
+                apiSecret: document.getElementById('apiSecret'),
+                prompt: document.getElementById('prompt'),
+                imageFile: document.getElementById('imageFile'),
+                imageUrl: document.getElementById('imageUrl'),
+                temperature: document.getElementById('temperature'),
+                topK: document.getElementById('topK'),
+                maxTokens: document.getElementById('maxTokens'),
+                auditing: document.getElementById('auditing'),
+                previewBox: document.getElementById('previewBox'),
+                imageMeta: document.getElementById('imageMeta'),
+                status: document.getElementById('status'),
+                result: document.getElementById('result'),
+                log: document.getElementById('log'),
+                runBtn: document.getElementById('runBtn'),
+                saveBtn: document.getElementById('saveBtn'),
+                clearBtn: document.getElementById('clearBtn'),
+            };
+
+            const storeKeys = {
+                wsBaseUrl: 'image_understanding_ws_base',
+                domain: 'image_understanding_domain',
+                temperature: 'image_understanding_temperature',
+                topK: 'image_understanding_top_k',
+                maxTokens: 'image_understanding_max_tokens',
+                auditing: 'image_understanding_auditing',
+            };
+
+            function localGet(key, fallback) {
+                try {
+                    const value = localStorage.getItem(key);
+                    return value || fallback;
+                } catch (_) {
+                    return fallback;
+                }
+            }
+
+            function setStatus(text) {
+                els.status.textContent = text || '';
+            }
+
+            function log(line) {
+                const at = new Date().toLocaleTimeString();
+                els.log.textContent += '[' + at + '] ' + line + '\n';
+                els.log.scrollTop = els.log.scrollHeight;
+            }
+
+            function bytesToBase64(bytes) {
+                let binary = '';
+                const chunk = 8192;
+                for (let i = 0; i < bytes.length; i += chunk) {
+                    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+                }
+                return btoa(binary);
+            }
+
+            function utf8ToBase64(str) {
+                return bytesToBase64(new TextEncoder().encode(str));
+            }
+
+            async function hmacSha256Base64(secret, message) {
+                const enc = new TextEncoder();
+                const key = await crypto.subtle.importKey(
+                    'raw',
+                    enc.encode(secret),
+                    { name: 'HMAC', hash: 'SHA-256' },
+                    false,
+                    ['sign']
+                );
+                const sig = await crypto.subtle.sign('HMAC', key, enc.encode(message));
+                return bytesToBase64(new Uint8Array(sig));
+            }
+
+            async function signWsUrl(baseUrl, apiKey, apiSecret) {
+                const url = new URL(baseUrl);
+                const date = new Date().toUTCString();
+                const requestLine = 'GET ' + url.pathname + ' HTTP/1.1';
+                const signatureOrigin = 'host: ' + url.host + '\ndate: ' + date + '\n' + requestLine;
+                const signature = await hmacSha256Base64(apiSecret, signatureOrigin);
+                const authorizationOrigin =
+                    'api_key="' + apiKey + '", algorithm="hmac-sha256", headers="host date request-line", signature="' + signature + '"';
+                url.searchParams.set('authorization', utf8ToBase64(authorizationOrigin));
+                url.searchParams.set('date', date);
+                url.searchParams.set('host', url.host);
+                return url.toString();
+            }
+
+            function renderPreview(src, meta) {
+                els.previewBox.innerHTML = '';
+                const img = document.createElement('img');
+                img.src = src;
+                img.alt = '待理解图片';
+                els.previewBox.appendChild(img);
+                els.imageMeta.textContent = meta || '';
+            }
+
+            async function fileToImagePayload(file) {
+                const buffer = await file.arrayBuffer();
+                const bytes = new Uint8Array(buffer);
+                const dataUrl = URL.createObjectURL(file);
+                renderPreview(dataUrl, file.name + ' · ' + Math.round(bytes.length / 1024) + ' KB');
+                return bytesToBase64(bytes);
+            }
+
+            async function urlToImagePayload(imageUrl) {
+                setStatus('拉取图片链接...');
+                const response = await fetch('/kfpt/api/image-understanding/fetch-image', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url: imageUrl }),
+                });
+                const data = await response.json().catch(function () {
+                    return {};
+                });
+                if (!response.ok || !data.success) {
+                    throw new Error(data.message || '图片链接拉取失败');
+                }
+                renderPreview(imageUrl, (data.mime || 'image/*') + ' · ' + Math.round((data.bytes || 0) / 1024) + ' KB');
+                return data.base64;
+            }
+
+            async function getImageBase64() {
+                const file = els.imageFile.files && els.imageFile.files[0];
+                const imageUrl = els.imageUrl.value.trim();
+                if (file) return fileToImagePayload(file);
+                if (imageUrl) return urlToImagePayload(imageUrl);
+                throw new Error('请上传图片或填写图片链接');
+            }
+
+            function buildPayload(imageBase64) {
+                const prompt = els.prompt.value.trim();
+                const text = [{ role: 'user', content: imageBase64, content_type: 'image' }];
+                if (prompt) text.push({ role: 'user', content: prompt });
+                return {
+                    header: {
+                        app_id: els.appId.value.trim(),
+                    },
+                    parameter: {
+                        chat: {
+                            domain: els.domain.value.trim() || 'imagev3',
+                            temperature: Number(els.temperature.value || 0.5),
+                            top_k: Number(els.topK.value || 4),
+                            max_tokens: Number(els.maxTokens.value || 2028),
+                            auditing: els.auditing.value || 'default',
+                        },
+                    },
+                    payload: {
+                        message: {
+                            text: text,
+                        },
+                    },
+                };
+            }
+
+            function runImageUnderstanding(signedUrl, payload) {
+                return new Promise(function (resolve, reject) {
+                    let settled = false;
+                    const ws = new WebSocket(signedUrl);
+                    ws.onopen = function () {
+                        log('WebSocket 已连接，发送请求');
+                        ws.send(JSON.stringify(payload));
+                    };
+                    ws.onerror = function () {
+                        if (!settled) reject(new Error('WebSocket 连接错误'));
+                    };
+                    ws.onclose = function () {
+                        if (!settled) {
+                            settled = true;
+                            resolve();
+                        }
+                    };
+                    ws.onmessage = function (event) {
+                        let data;
+                        try {
+                            data = JSON.parse(event.data);
+                        } catch (err) {
+                            log('收到非 JSON 消息：' + event.data);
+                            return;
+                        }
+
+                        const header = data.header || {};
+                        if (header.code !== 0) {
+                            const message = header.message || JSON.stringify(data);
+                            log('接口返回错误 code=' + header.code + ' ' + message);
+                            settled = true;
+                            try {
+                                ws.close();
+                            } catch (_) {}
+                            reject(new Error(message));
+                            return;
+                        }
+
+                        const choices = data.payload && data.payload.choices;
+                        const texts = choices && choices.text;
+                        if (Array.isArray(texts)) {
+                            texts.forEach(function (item) {
+                                if (item && item.content) {
+                                    els.result.textContent += item.content;
+                                    els.result.scrollTop = els.result.scrollHeight;
+                                }
+                            });
+                        }
+
+                        if (choices && choices.status === 2) {
+                            log('响应完成');
+                            settled = true;
+                            try {
+                                ws.close();
+                            } catch (_) {}
+                            resolve();
+                        }
+                    };
+                });
+            }
+
+            function loadDefaults() {
+                els.wsBaseUrl.value = localGet(storeKeys.wsBaseUrl, els.wsBaseUrl.value);
+                els.domain.value = localGet(storeKeys.domain, els.domain.value);
+                els.temperature.value = localGet(storeKeys.temperature, els.temperature.value);
+                els.topK.value = localGet(storeKeys.topK, els.topK.value);
+                els.maxTokens.value = localGet(storeKeys.maxTokens, els.maxTokens.value);
+                els.auditing.value = localGet(storeKeys.auditing, els.auditing.value);
+                els.appId.value = localGet('XFYUN_APPID', localGet('global_appid', ''));
+                els.apiKey.value = localGet('XFYUN_API_KEY', localGet('global_api_key', ''));
+                els.apiSecret.value = localGet('XFYUN_API_SECRET', localGet('global_api_secret', ''));
+            }
+
+            function saveConfig() {
+                Object.keys(storeKeys).forEach(function (id) {
+                    localStorage.setItem(storeKeys[id], els[id].value.trim());
+                });
+                localStorage.setItem('XFYUN_APPID', els.appId.value.trim());
+                localStorage.setItem('XFYUN_API_KEY', els.apiKey.value.trim());
+                localStorage.setItem('XFYUN_API_SECRET', els.apiSecret.value.trim());
+                localStorage.setItem('global_appid', els.appId.value.trim());
+                localStorage.setItem('global_api_key', els.apiKey.value.trim());
+                localStorage.setItem('global_api_secret', els.apiSecret.value.trim());
+                setStatus('配置已保存');
+                setTimeout(function () {
+                    setStatus('');
+                }, 1500);
+            }
+
+            els.imageFile.addEventListener('change', function () {
+                const file = els.imageFile.files && els.imageFile.files[0];
+                if (!file) return;
+                els.imageUrl.value = '';
+                renderPreview(URL.createObjectURL(file), file.name + ' · ' + Math.round(file.size / 1024) + ' KB');
+            });
+
+            els.imageUrl.addEventListener('input', function () {
+                if (els.imageUrl.value.trim()) els.imageFile.value = '';
+            });
+
+            els.saveBtn.addEventListener('click', saveConfig);
+            els.clearBtn.addEventListener('click', function () {
+                els.result.textContent = '';
+                els.log.textContent = '';
+                setStatus('');
+            });
+
+            els.runBtn.addEventListener('click', async function () {
+                els.result.textContent = '';
+                els.log.textContent = '';
+                const appId = els.appId.value.trim();
+                const apiKey = els.apiKey.value.trim();
+                const apiSecret = els.apiSecret.value.trim();
+                if (!appId || !apiKey || !apiSecret) {
+                    setStatus('凭证不完整');
+                    return;
+                }
+
+                els.runBtn.disabled = true;
+                try {
+                    setStatus('准备图片...');
+                    const imageBase64 = await getImageBase64();
+                    log('图片 base64 长度：' + imageBase64.length);
+                    setStatus('鉴权...');
+                    const signedUrl = await signWsUrl(els.wsBaseUrl.value.trim(), apiKey, apiSecret);
+                    const payload = buildPayload(imageBase64);
+                    log('请求参数：' + JSON.stringify(payload.parameter.chat));
+                    setStatus('理解中...');
+                    await runImageUnderstanding(signedUrl, payload);
+                    setStatus('完成');
+                } catch (err) {
+                    setStatus('失败');
+                    log('错误：' + (err && err.message ? err.message : String(err)));
+                } finally {
+                    els.runBtn.disabled = false;
+                }
+            });
+
+            loadDefaults();
+        })();
+    </script>
+</body>
+</html>

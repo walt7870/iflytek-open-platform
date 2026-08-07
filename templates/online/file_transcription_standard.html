@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>录音文件转写</title>
+    <link href="{{ url_for('static', filename='css/bootstrap.min.css') }}" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/font-awesome.min.css') }}">
+    <style>
+        /* 继承统一颜色主题 */
+        :root {
+            --primary-color: #4f46e5;
+            --primary-light: #6366f1;
+            --primary-dark: #3730a3;
+            --secondary-color: #06b6d4;
+            --secondary-light: #0891b2;
+            --accent-color: #10b981;
+            --accent-light: #34d399;
+            --warning-color: #f59e0b;
+            --danger-color: #ef4444;
+            --success-color: #10b981;
+            --info-color: #3b82f6;
+            --light-bg: #f8fafc;
+            --card-bg: #ffffff;
+            --border-color: #e2e8f0;
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --text-muted: #94a3b8;
+        }
+        
+        body { 
+            padding-top: 20px; 
+            padding-bottom: 20px;
+            background-color: var(--light-bg);
+            color: var(--text-primary);
+        }
+        
+        .card {
+            border: 1px solid var(--border-color);
+            box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+            border-radius: 12px;
+            background-color: var(--card-bg);
+        }
+        
+        .result-container { 
+            max-height: 400px; 
+            overflow-y: auto;
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 15px;
+        }
+
+        .loading { display: none; }
+        .small-mono { 
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; 
+            font-size: 12px; 
+            color: var(--text-muted);
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%);
+            border-color: var(--primary-color);
+            transition: all 0.3s ease;
+        }
+        
+        .btn-primary:hover {
+            background: linear-gradient(135deg, var(--primary-dark) 0%, var(--primary-color) 100%);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3);
+        }
+        
+        .alert-info {
+            background-color: rgba(59, 130, 246, 0.1);
+            border-color: var(--info-color);
+            color: var(--info-color);
+        }
+    </style>
+    <script>
+        // 使iframe内页面可以读取父页面的全局配置输入框
+        function getGlobalConfigFromParent() {
+            try {
+                const parentDoc = parent && parent.document ? parent.document : document;
+                return {
+                    appid: parentDoc.getElementById('global_appid')?.value || '',
+                    api_key: parentDoc.getElementById('global_api_key')?.value || '',
+                    api_secret: parentDoc.getElementById('global_api_secret')?.value || ''
+                };
+            } catch (e) { return {appid: '', api_key: '', api_secret: ''}; }
+        }
+    </script>
+    </head>
+<body>
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-md-10">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center" style="background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%); color: white;">
+                        <h3 class="mb-0" style="color: white; font-weight: 600;">录音文件转写 · 标准版本</h3>
+                        <span class="small" style="color: white;">基于离线转写接口（RAASR）</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <label class="form-label">音频文件</label>
+                            <div id="fileUploadContainer"></div>
+                        </div>
+
+                        <div class="d-flex align-items-center">
+                            <button type="button" class="btn btn-primary" id="startBtn" disabled>
+                                <i class="fas fa-play"></i> 开始转写
+                            </button>
+                            <div class="loading ms-2" id="loading">
+                                <div class="spinner-border spinner-border-sm text-primary" role="status" style="width: 1rem; height: 1rem;"><span class="visually-hidden">加载中...</span></div>
+                                <small class="text-muted">处理中...</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card mt-3" id="resultCard" style="display:none;">
+                    <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">转写结果</h5>
+                        <button class="btn btn-sm btn-light" id="copyBtn"><i class="fas fa-copy"></i> 复制</button>
+                    </div>
+                    <div class="card-body">
+                        <div id="result" class="p-3 bg-light rounded result-container" style="white-space: normal; line-height: 1.6;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/bootstrap.bundle.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/jquery-3.6.0.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/file-upload-component.js') }}"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // 页面级的最终/中间结果与去重集合
+            let finalSegmentsGlobal = [];
+            let interimTextGlobal = '';
+            let finalizedSet = new Set();
+             const uploader = new FileUploadComponent({
+                 containerId: 'fileUploadContainer',
+                 inputId: 'fileAudio',
+                 accept: 'audio/*,.pcm',
+                 supportedFormats: 'MP3, WAV, M4A, PCM, FLAC等',
+                 onFileSelect: () => startBtn.disabled = !uploader.getSelectedFile(),
+                 onFileRemove: () => startBtn.disabled = true
+             });
+
+             const startBtn = document.getElementById('startBtn');
+             const loading = document.getElementById('loading');
+             const resultCard = document.getElementById('resultCard');
+             const result = document.getElementById('result');
+             const copyBtn = document.getElementById('copyBtn');
+
+             function scrollToBottom(el){
+                 setTimeout(()=>{
+                     if (el.scrollHeight > el.clientHeight) {
+                         const nearBottom = el.scrollTop >= (el.scrollHeight - el.clientHeight - 15);
+                         if (nearBottom || el.scrollTop === 0) el.scrollTop = el.scrollHeight;
+                     }
+                 },10);
+             }
+
+             startBtn.addEventListener('click', () => {
+                 const file = uploader.getSelectedFile();
+                 if (!file) return;
+
+                // 重置状态
+                finalSegmentsGlobal = [];
+                interimTextGlobal = '';
+                finalizedSet = new Set();
+                const cfg = getGlobalConfigFromParent();
+                 const formData = new FormData();
+                 formData.append('audio', file);
+                 if (cfg.appid) formData.append('appid', cfg.appid);
+                 if (cfg.api_key) formData.append('secret_key', cfg.api_key);
+                 if (cfg.api_secret && !formData.get('secret_key')) formData.append('secret_key', cfg.api_secret);
+
+                 loading.style.display = 'inline-block';
+                 resultCard.style.display = 'none';
+                 result.textContent = '';
+
+                 fetch('/kfpt/api/file_transcribe', { method: 'POST', body: formData })
+                     .then(async resp => {
+                         if (!resp.ok) {
+                             let detail = '';
+                             try {
+                                 const ct = resp.headers.get('content-type') || '';
+                                 if (ct.includes('application/json')) {
+                                     const j = await resp.json();
+                                     detail = j.error || j.message || JSON.stringify(j);
+                                 } else {
+                                     detail = (await resp.text()).slice(0, 300);
+                                 }
+                             } catch (e) { /* ignore */ }
+                             throw new Error(`HTTP ${resp.status}${detail ? ' · ' + detail : ''}`);
+                         }
+                         const reader = resp.body.getReader();
+                         const decoder = new TextDecoder('utf-8');
+                         let buffer = '';
+                         const render = () => {
+                             result.innerHTML = finalSegmentsGlobal.join('') + (interimTextGlobal ? `<span class="text-muted">${interimTextGlobal}</span>` : '');
+                             resultCard.style.display = 'block';
+                             scrollToBottom(result);
+                         };
+                         const read = () => reader.read().then(({done, value}) => {
+                             if (done) {
+                                 loading.style.display = 'none';
+                                 // 完成时清理中间态，只保留最终文本
+                                 interimTextGlobal = '';
+                                 render();
+                                 return;
+                             }
+                             const chunk = decoder.decode(value, {stream: true});
+                             buffer += chunk;
+                             // 按行解析 NDJSON
+                             let idx;
+                             while ((idx = buffer.indexOf('\n')) >= 0) {
+                                 const line = buffer.slice(0, idx).trim();
+                                 buffer = buffer.slice(idx + 1);
+                                 if (!line) continue;
+                                 try {
+                                     const evt = JSON.parse(line);
+                                     if (evt.event === 'final') {
+                                         const text = (evt.text || '').replace(/\s*\r?\n\s*/g, ' ');
+                                         if (text) {
+                                             // 去重：仅在未出现过时追加
+                                             if (!finalizedSet.has(text)) {
+                                                 finalizedSet.add(text);
+                                                 finalSegmentsGlobal.push(text);
+                                             }
+                                             // 收到最终结果时清理中间态
+                                             interimTextGlobal = '';
+                                             render();
+                                         }
+                                     } else if (evt.event === 'interim') {
+                                         const text = (evt.text || '').replace(/\s*\r?\n\s*/g, ' ');
+                                         // 中间结果只做临时展示，将在final到来时被覆盖
+                                         interimTextGlobal = text;
+                                         render();
+                                     }
+                                     // 忽略 info / error / done 等非识别内容
+                                 } catch (e) {
+                                     // 非JSON行，忽略
+                                 }
+                             }
+                             return read();
+                         });
+                         return read();
+                     })
+                     .catch(err => {
+                         loading.style.display = 'none';
+                         result.innerHTML = `<div class="alert alert-danger">请求失败: ${err.message}</div>`;
+                         resultCard.style.display = 'block';
+                     });
+             });
+
+             copyBtn.addEventListener('click', () => {
+                 // 仅复制最终识别结果
+                const text = finalSegmentsGlobal.join('');
+                 if (!text) return;
+                 navigator.clipboard.writeText(text).then(() => {
+                     const original = copyBtn.innerHTML;
+                     copyBtn.innerHTML = '<i class="fas fa-check"></i> 已复制';
+                     setTimeout(()=> copyBtn.innerHTML = original, 1500);
+                 });
+             });
+         });
+    </script>
+</body>
+</html>
+

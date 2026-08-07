@@ -1,0 +1,1753 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>私有化语音听写</title>
+    <link href="{{ url_for('static', filename='css/bootstrap.min.css') }}" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/font-awesome.min.css') }}">
+    <!-- 引入本地 Socket.IO，用于实时录音转写 -->
+    <script src="{{ url_for('static', filename='js/socket.io.min.js') }}"></script>
+    <style>
+        /* 继承统一颜色主题 */
+        :root {
+            --primary-color: #4f46e5;
+            --primary-light: #6366f1;
+            --primary-dark: #3730a3;
+            --secondary-color: #06b6d4;
+            --secondary-light: #0891b2;
+            --accent-color: #10b981;
+            --accent-light: #34d399;
+            --warning-color: #f59e0b;
+            --danger-color: #ef4444;
+            --success-color: #10b981;
+            --info-color: #3b82f6;
+            --light-bg: #f8fafc;
+            --card-bg: #ffffff;
+            --border-color: #e2e8f0;
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --text-muted: #94a3b8;
+        }
+        
+        body {
+            padding-top: 20px;
+            padding-bottom: 20px;
+            background-color: var(--light-bg);
+            color: var(--text-primary);
+        }
+        .card {
+            margin-bottom: 20px;
+            border: 1px solid var(--border-color);
+            box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+            border-radius: 12px;
+            background-color: var(--card-bg);
+        }
+        
+        .card-header {
+            background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%) !important;
+            border-bottom: 1px solid var(--border-color);
+            border-radius: 12px 12px 0 0 !important;
+        }
+        
+        .loading {
+            display: none;
+            text-align: left;
+            padding: 0;
+        }
+        .spinner-border {
+            width: 3rem;
+            height: 3rem;
+            color: var(--primary-color);
+        }
+        .result-card {
+            display: none;
+        }
+        .realtime-card {
+            display: none;
+        }
+        .result-container {
+            max-height: 400px;
+            overflow-y: auto;
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 15px;
+        }
+        .realtime-container {
+            max-height: 300px;
+            overflow-y: auto;
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 15px;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%);
+            border-color: var(--primary-color);
+            transition: all 0.3s ease;
+        }
+        
+        .btn-primary:hover {
+            background: linear-gradient(135deg, var(--primary-dark) 0%, var(--primary-color) 100%);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3);
+        }
+        
+        .form-control, .form-select {
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            transition: all 0.3s ease;
+        }
+        
+        .form-control:focus, .form-select:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 0.2rem rgba(79, 70, 229, 0.25);
+        }
+        
+        .alert {
+            border-radius: 8px;
+            border: none;
+        }
+        
+        .alert-success {
+            background-color: rgba(16, 185, 129, 0.1);
+            color: var(--success-color);
+        }
+        
+        .alert-danger {
+            background-color: rgba(239, 68, 68, 0.1);
+            color: var(--danger-color);
+        }
+        
+        .alert-info {
+            background-color: rgba(59, 130, 246, 0.1);
+            color: var(--info-color);
+        }
+        
+        .btn-success {
+            background: linear-gradient(135deg, var(--success-color) 0%, #059669 100%);
+            border-color: var(--success-color);
+        }
+        
+        .btn-danger {
+            background: linear-gradient(135deg, var(--danger-color) 0%, #dc2626 100%);
+            border-color: var(--danger-color);
+        }
+        
+        .btn-secondary {
+            background: linear-gradient(135deg, var(--text-secondary) 0%, #475569 100%);
+            border-color: var(--text-secondary);
+        }
+        
+        .text-muted {
+            color: var(--text-muted) !important;
+        }
+        
+        .badge {
+            border-radius: 6px;
+        }
+
+        /* 小文字提示样式 */
+        .small-tip {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 500;
+            z-index: 9999;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            animation: slideInDown 0.3s ease;
+        }
+
+        .small-tip-success {
+            background-color: #10b981;
+            color: white;
+        }
+
+        .small-tip-info {
+            background-color: #3b82f6;
+            color: white;
+        }
+
+        .small-tip-warning {
+            background-color: #f59e0b;
+            color: white;
+        }
+
+        @keyframes slideInDown {
+            from {
+                transform: translate(-50%, -100%);
+                opacity: 0;
+            }
+            to {
+                transform: translate(-50%, 0);
+                opacity: 1;
+            }
+        }
+        
+        .badge-primary {
+            background-color: var(--primary-color);
+        }
+        
+        .badge-success {
+            background-color: var(--success-color);
+        }
+        
+        .badge-warning {
+            background-color: var(--warning-color);
+        }
+        
+        .progress {
+            height: 8px;
+            border-radius: 4px;
+            background-color: var(--border-color);
+        }
+        
+        .progress-bar {
+            background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%);
+        }
+        
+        .connection-status {
+            padding: 10px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            border: 1px solid var(--border-color);
+        }
+        
+        .connection-status.connected {
+            background-color: rgba(16, 185, 129, 0.1);
+            border-color: var(--success-color);
+            color: var(--success-color);
+        }
+        
+        .connection-status.disconnected {
+            background-color: rgba(239, 68, 68, 0.1);
+            border-color: var(--danger-color);
+            color: var(--danger-color);
+        }
+        
+        .connection-status.testing {
+            background-color: rgba(59, 130, 246, 0.1);
+            border-color: var(--info-color);
+            color: var(--info-color);
+        }
+        
+        .connection-status.file-mode {
+            background-color: rgba(139, 92, 246, 0.1);
+            border-color: #8b5cf6;
+            color: #7c3aed;
+        }
+        
+        .connection-status.ready {
+            background-color: rgba(16, 185, 129, 0.1);
+            border-color: var(--success-color);
+            color: var(--success-color);
+        }
+        
+        .server-config {
+            background-color: rgba(79, 70, 229, 0.05);
+            border: 1px solid rgba(79, 70, 229, 0.2);
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 20px;
+        }
+        
+        .advanced-params {
+            background-color: rgba(100, 116, 139, 0.05);
+            border: 1px solid rgba(100, 116, 139, 0.2);
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 15px;
+        }
+        
+        .param-group {
+            margin-bottom: 15px;
+        }
+        
+        .param-group:last-child {
+            margin-bottom: 0;
+        }
+        /* 实时录音音量条样式 */
+        .volume-meter {
+            width: 100%;
+            height: 10px;
+            background-color: #e9ecef;
+            border-radius: 10px;
+            overflow: hidden;
+            margin: 10px 0;
+        }
+        .volume-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #28a745, #ffc107, #dc3545);
+            width: 0%;
+            transition: width 0.1s ease;
+        }
+        /* ===== 结果展示样式（参考 realtime_ast）===== */
+        .full-text-area {
+            background-color: #f8f9fa;
+            border: 2px dashed #dee2e6;
+            border-radius: 8px;
+            padding: 16px;
+            min-height: 120px;
+            font-family: 'Courier New', monospace;
+            line-height: 1.6;
+            color: #495057;
+            white-space: pre-wrap;
+        }
+        .transcription-result {
+            background-color: white;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            padding: 12px;
+            max-height: 320px;
+            overflow-y: auto;
+            font-family: 'Courier New', monospace;
+        }
+        .segment-item {
+            background-color: #f8f9fa;
+            border-left: 4px solid var(--primary-color);
+            padding: 8px 12px;
+            margin: 8px 0;
+            border-radius: 0 8px 8px 0;
+        }
+        .segment-meta {
+            font-size: 12px;
+            color: #6c757d;
+            margin-bottom: 4px;
+        }
+        .segment-text {
+            font-size: 14px;
+            color: #333;
+        }
+        /* 实时行样式：中间结果灰色，最终结果覆盖同一行并转为正常颜色 */
+        .realtime-line { margin-bottom: 8px; }
+        .realtime-line.interim { color: #6c757d; }
+        .realtime-line.final { color: #212529; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="row">
+            <div class="col-md-12">
+                <div class="card">
+                    <div class="card-header text-white">
+                        <h4 class="mb-0">
+                            <i class="fa fa-microphone me-2"></i>
+                            私有化语音听写
+                            <span class="badge badge-primary ms-2">PRI_IAT</span>
+                        </h4>
+                    </div>
+                    <div class="card-body">
+                        <!-- 服务器配置区域 -->
+                        <div class="server-config">
+                            <h5 class="mb-3">
+                                <i class="fa fa-server me-2"></i>
+                                私有化服务器配置
+                            </h5>
+                            <div class="row">
+            <div class="col-md-4">
+                <div class="mb-3">
+                    <label for="serverUrl" class="form-label">服务器地址</label>
+                    <input type="text" class="form-control" id="serverUrl" 
+                           placeholder="ws://127.0.0.1:9099/createRec"
+                           value="ws://127.0.0.1:9099/createRec">
+                    <div class="form-text">请输入私有化语音听写服务的WebSocket地址</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="mb-3">
+                    <label for="audioFormat" class="form-label">引擎参数 (AUE)</label>
+                    <select class="form-select" id="audioFormat">
+                        <option value="raw" selected>raw (无压缩)</option>
+                        <option value="speex_7">speex_7 (标准Speex 推荐)</option>
+                        <option value="speex_8">speex_8 (标准Speex 高质)</option>
+                        <option value="opus_standard">opus_standard (标准Opus)</option>
+                    </select>
+                    <div class="form-text">直接指定引擎 aue 参数</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="mb-3">
+                    <label for="audioRate" class="form-label">采样率 (Rate)</label>
+                    <select class="form-select" id="audioRate">
+                        <option value="16k" selected>16k</option>
+                        <option value="8k">8k</option>
+                        <option value="24k">24k (Opus SWB)</option>
+                        <option value="32k">32k (Opus SWB)</option>
+                    </select>
+                    <div class="form-text">选择采样率(rate)</div>
+                </div>
+            </div>
+            <!-- 压缩等级输入框已移除，直接集成在 AUE 选项中 -->
+            <div class="col-md-6">
+                <div class="mb-3">
+                    <label class="form-label">参数预览 (Engine Params)</label>
+                    <input type="text" class="form-control" id="paramsPreview" readonly 
+                           style="font-family: monospace; background-color: #f8f9fa; color: #0d6efd;">
+                    <div class="form-text">实际发送给引擎的 sessionParam</div>
+                </div>
+            </div>
+        </div>
+                            
+                            <!-- 连接状态显示 -->
+                            <div id="connectionStatus" class="connection-status disconnected" style="display: none;">
+                                <i class="fa fa-circle me-2"></i>
+                                <span id="connectionStatusText">未连接</span>
+                            </div>
+                            <!-- 模式切换：文件转写 / 实时录音 -->
+                            <div class="row mt-2">
+                                <div class="col-md-12">
+                                    <label class="form-label">转写模式</label>
+                                    <div class="form-check form-check-inline">
+                                    <input class="form-check-input" type="radio" name="transcriptionMode" id="fileMode" value="file">
+                                        <label class="form-check-label" for="fileMode">
+                                            <i class="fa fa-file-audio me-1"></i> 文件上传转写
+                                        </label>
+                                    </div>
+                                    <div class="form-check form-check-inline">
+                                    <input class="form-check-input" type="radio" name="transcriptionMode" id="realtimeMode" value="realtime" checked>
+                                        <label class="form-check-label" for="realtimeMode">
+                                            <i class="fa fa-microphone me-1"></i> 实时录音转写
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                            <!-- IAT 实时录音控制（统一使用上方服务器地址） -->
+                            <div class="row mt-3" id="realtimeControls" style="display: none;">
+                                <div class="col-md-12">
+                                    <label class="form-label">实时录音控制（IAT）</label>
+                                    <div>
+                                        <button type="button" class="btn btn-success btn-sm me-2" id="startRecordingBtn">
+                                            <i class="fa fa-play me-1"></i> 开始录音
+                                        </button>
+                                        <button type="button" class="btn btn-danger btn-sm" id="stopRecordingBtn" disabled>
+                                            <i class="fa fa-stop me-1"></i> 停止录音
+                                        </button>
+                                    </div>
+                                    <div class="volume-meter mt-2">
+                                        <div class="volume-bar" id="volumeBar"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- 音频上传区域 -->
+                        <div class="mb-4" id="fileUploadSection">
+                            <h5 class="mb-3">
+                                <i class="fa fa-upload me-2"></i>
+                                音频文件上传
+                            </h5>
+                            <div class="row">
+                                <div class="col-md-8">
+                                    <input type="file" class="form-control" id="audioFile" accept="audio/*,.pcm">
+                                    <div class="form-text">支持 WAV、PCM 格式音频</div>
+                                </div>
+                                <div class="col-md-4">
+                                    <button type="button" class="btn btn-primary" id="transcribeBtn" disabled>
+                                        <i class="fa fa-play me-1"></i>
+                                        开始转写
+                                    </button>
+                                    <button type="button" class="btn btn-danger ms-2" id="stopTranscribeBtn" disabled>
+                                        <i class="fa fa-stop me-1"></i>
+                                        停止转写
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        
+                        <!-- 加载状态 -->
+                        <div class="loading text-center" id="loadingDiv" style="display: none;">
+                            <div class="spinner-border spinner-border-sm" role="status">
+                                <span class="visually-hidden">处理中...</span>
+                            </div>
+                            <p class="mt-2 mb-0 small text-muted">语音转写中...</p>
+                            <div class="progress mt-2" style="height: 6px;">
+                                <div class="progress-bar" id="progressBar" role="progressbar" style="width: 0%"></div>
+                            </div>
+                        </div>
+                        
+                        <!-- 实时结果显示 -->
+                        <div class="realtime-card" id="realtimeCard" style="display: none;">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <h5 class="mb-0">
+                                    <i class="fa fa-comments me-2"></i>
+                                    转写结果
+                                </h5>
+                                <div>
+                                    <button type="button" class="btn btn-warning btn-sm me-2" id="clearResultBtn">
+                                        <i class="fa fa-trash me-1"></i>
+                                        清空
+                                    </button>
+                                    <button type="button" class="btn btn-success btn-sm me-2" id="copyResultBtn">
+                                        <i class="fa fa-copy me-1"></i>
+                                        复制
+                                    </button>
+                                    <button type="button" class="btn btn-info btn-sm" id="downloadResultBtn">
+                                        <i class="fa fa-download me-1"></i>
+                                        下载
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="realtime-container" id="realtimeResult">
+                                <!-- 实时结果将在这里显示 -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/bootstrap.bundle.min.js') }}"></script>
+    <script>
+        let isTranscribing = false; // 文件或实时转写中标记
+        let fullResult = '';
+        
+        // 文件转写专用变量
+        let fileSessionId = null; // 文件转写会话ID
+        let isFileConnected = false; // 文件转写连接状态
+        let fileSegments = []; // 文件转写分段结果
+        const fileSegmentMap = new Map(); // 文件转写segId映射
+        
+        // 优先使用兼容握手，再按环境自动升级 WebSocket
+        const socket = io(location.protocol + '//' + location.host, { 
+            path: '/kfpt/socket.io',
+            transports: ['polling'],
+            upgrade: false
+        });
+        let realtimeSessionId = null; // 实时录音会话ID
+        let isRealtimeConnected = false; // 实时录音连接状态
+        let mediaRecorder = null; // 媒体录音器
+        let audioStream = null; // 音频流
+        let audioContext = null; // 音频上下文
+        let streamSource = null; // 音频源节点（用于断开）
+        let analyser = null; // 音量分析器
+        let volumeCheckInterval = null; // 音量检测定时器
+        let realtimeSegments = []; // 实时录音分段结果
+        const realtimeSegmentMap = new Map(); // 实时录音segId映射
+        // 兼容无 segId/is_final 的旧流：仅维护一个实时展示节点，持续覆盖
+        let fallbackLiveDiv = null;   // 实时区域中的单一占位节点
+        let fallbackLastText = '';    // 上一次的累计文本（用于前缀对比/增量拼接）
+        // 当服务端不提供 segId/bg 时，使用自增索引将“一句话”的中间/最终固定到同一行
+        let autoSegIndex = 0;
+        
+        // DOM 元素
+        const serverUrlInput = document.getElementById('serverUrl');
+        const connectionStatus = document.getElementById('connectionStatus');
+        const connectionStatusText = document.getElementById('connectionStatusText');
+        const audioFileInput = document.getElementById('audioFile');
+        
+        // 设置 Socket.IO 事件监听器（全局）
+        socket.on('pri_iat_room_joined', function(data) {
+            console.log('[IAT] 房间加入成功:', data);
+        });
+        
+        socket.on('pri_iat_connected', function(data) {
+            console.log('[IAT] 连接成功事件:', data);
+            if (data && data.session_id === realtimeSessionId) {
+                isRealtimeConnected = true;
+                updateConnectionStatus('connected', '实时服务已连接');
+                startRecordingBtn.disabled = false;
+            }
+        });
+        
+        socket.on('pri_iat_segment_result', function(data) {
+            console.log('[IAT] 收到分段结果:', data);
+            const result = data && data.result ? data.result : null;
+            if (!result) {
+                console.log('[IAT] 分段结果为空');
+                return;
+            }
+            
+            // 服务端已经通过 _normalize_segment 处理成了简化格式
+            const text = result.text || '';
+            const isFinal = !!result.is_final;
+            const segId = result.segId || 0;
+            const sn = result.sn || 0; // 获取服务端透传的 sn
+            const pgs = result.pgs || 'apd'; // 获取 pgs (apd/rpl)
+            const rg = result.rg || [0, 0];
+            const sessionId = data.session_id;
+            
+            console.log('[IAT] 段文本:', text, 'isFinal:', isFinal, 'sn:', sn, 'pgs:', pgs, 'rg:', rg);
+            
+            // 根据会话ID判断是文件转写还是实时录音
+            let currentSegmentMap, currentSegments;
+            if (sessionId && sessionId.startsWith('file_')) {
+                // 文件转写
+                currentSegmentMap = fileSegmentMap;
+                currentSegments = fileSegments;
+            } else if (sessionId && sessionId.startsWith('realtime_')) {
+                // 实时录音
+                currentSegmentMap = realtimeSegmentMap;
+                currentSegments = realtimeSegments;
+            } else {
+                // 兼容旧逻辑
+                currentSegmentMap = fileSegmentMap;
+                currentSegments = fileSegments;
+            }
+            
+            // 核心修复：参考 iat_ws_demo.py 的逻辑，使用 sn (Sentence Number) 来管理行
+            try {
+                // 调试：如果收到数据但页面没反应，检查这里
+                console.log('[IAT] 处理分段 sn=', sn, 'text=', text, 'ls=', isFinal, 'pgs=', pgs, 'rg=', rg);
+    
+                // 如果 sn 存在，用 sn 作为 key；否则回退到 current_sentence
+                let key = sn > 0 ? 'sn_' + sn : 'current_sentence';
+                
+                let entry = currentSegmentMap.get(key);
+                
+                // 若之前占位行对应的DOM已被清空（不在文档中），需重建占位行
+                if (!entry || !entry.div || !entry.div.isConnected) {
+                    // 创建当前句子的显示行
+                    const div = document.createElement('div');
+                    div.className = 'realtime-line interim'; // 初始为中间状态（灰色）
+                    div.setAttribute('data-sn', sn); // 添加 sn 属性便于调试
+                    div.style.marginBottom = '8px';
+                    div.style.fontFamily = 'Courier New, monospace';
+                    div.style.fontSize = '14px';
+                    div.style.color = '#6c757d'; // 中间结果灰色
+                    div.style.minHeight = '20px'; // 确保空行也能占据空间
+                    div.style.wordBreak = 'break-all'; // 防止长文本不换行
+                    
+                    realtimeResult.appendChild(div);
+                    // 初始化 accumText 用于累积该 sn 的所有分片文本
+                    // segments: 用于存储分段结果数组，配合 rg 进行替换
+                    entry = { div, isFinal: false, startTime: new Date().toLocaleTimeString(), accumText: '', segments: [] };
+                    currentSegmentMap.set(key, entry);
+                    console.log(`[IAT] 创建新行 key=${key}`);
+                    
+                    // 确保容器可见
+                    if (realtimeResult.style.display === 'none') {
+                        realtimeResult.style.display = 'block';
+                    }
+                }
+                
+                // 确保 segments 数组存在 (兼容旧 entry)
+                if (!entry.segments) entry.segments = [];
+
+                // 核心逻辑修正：根据 pgs 和 rg 处理文本
+                if (pgs === 'rpl') {
+                    // rpl: 替换模式，根据 rg 替换 segments 中的指定范围
+                    // rg 为 [begin, end]，假设为 1-based 索引
+                    if (Array.isArray(rg) && rg.length === 2) {
+                        const start = Math.max(0, rg[0] - 1);
+                        const end = Math.max(0, rg[1] - 1);
+                        // 替换范围内的 segments
+                        // 注意：end - start + 1 是要删除的元素个数
+                        const deleteCount = Math.max(0, end - start + 1);
+                        
+                        // 防止越界（虽然 splice 会自动处理，但为了逻辑严谨）
+                        entry.segments.splice(start, deleteCount, text);
+                        console.log(`[IAT] 替换文本 key=${key} rg=[${rg}]: segments ->`, entry.segments);
+                    } else {
+                        // 如果没有 rg，回退到全量替换或清空
+                         entry.segments = [text];
+                         console.log(`[IAT] 替换文本(无rg) key=${key}: segments ->`, entry.segments);
+                    }
+                } else {
+                    // apd: 追加模式 (默认)
+                    entry.segments.push(text);
+                    console.log(`[IAT] 追加文本 key=${key}: +${text} -> segments:`, entry.segments);
+                }
+                
+                // 更新 accumText
+                entry.accumText = entry.segments.join('');
+                
+                // 显示处理后的文本
+                const displayText = entry.accumText || '';
+                // 移除对 trim() !== '。' 的严格过滤，避免过滤掉标点符号开头的中间结果
+                if (displayText) {
+                    entry.div.textContent = displayText;
+                } else {
+                    entry.div.innerHTML = '&nbsp;';
+                }
+                
+                // 处理最终结果状态
+                if (isFinal) {
+                    console.log(`[IAT] 句子结束 key=${key}`);
+                    entry.isFinal = true;
+                    entry.div.classList.remove('interim');
+                    entry.div.classList.add('final');
+                    entry.div.style.color = '#212529'; // 最终结果黑色
+                    
+                    const finalLine = entry.div.textContent || '';
+                    
+                    // 只在最终文本有意义且不为空时才添加到累积结果
+                    if (finalLine.trim() && finalLine.trim() !== '。') {
+                        currentSegments.push({ text: finalLine, time: entry.startTime });
+                        fullResult += finalLine + '\n';
+                    }
+                    
+                    // 句子结束。如果是用 sn 管理的，保留在 map 中也没问题（sn 是唯一的）
+                    // 如果是用 current_sentence 管理的，则删除以备下一句
+                    if (key === 'current_sentence') {
+                        currentSegmentMap.delete('current_sentence');
+                    }
+                }
+            } catch (e) {
+                console.error('[IAT] 处理分段结果异常:', e);
+            }
+            
+            const current = parseInt(progressBar.style.width || '0');
+            const next = Math.min(current + 3, 95);
+            progressBar.style.width = next + '%';
+            realtimeResult.scrollTop = realtimeResult.scrollHeight;
+        });
+        
+        socket.on('pri_iat_final_result', function(data) {
+            console.log('[IAT] 收到最终结果:', data);
+            const finalText = (data && typeof data.full_text === 'string') ? data.full_text : fullResult;
+            console.log('[IAT] 最终文本:', finalText);
+            
+            // 根据会话ID判断是哪个模式的最终结果
+            if (data && data.session_id) {
+                if (data.session_id.startsWith('file_')) {
+                    // 文件转写最终结果
+                    console.log('[IAT] 文件转写最终结果:', finalText);
+                    isFileConnected = false;
+                    try {
+                        const segs = Array.isArray(data.segments) ? data.segments : [];
+                        if (segs.length > 0) {
+                            for (const s of segs) {
+                                const t = (s && typeof s.text === 'string') ? s.text.trim() : '';
+                                if (!t || t === '。') continue;
+                                const div = document.createElement('div');
+                                div.className = 'realtime-line final';
+                                div.textContent = t;
+                                fullResult += t + '\n';
+                            }
+                        } else {
+                            const t = (finalText || '').trim();
+                            if (t && t !== '。') {
+                                const div = document.createElement('div');
+                                div.className = 'realtime-line final';
+                                div.textContent = t;
+                                fullResult += t + '\n';
+                            }
+                        }
+                    } catch (_) {}
+                } else if (data.session_id.startsWith('realtime_')) {
+                    // 实时录音最终结果：逐行呈现每句最终文本
+                    console.log('[IAT] 实时录音最终结果:', finalText);
+                    try {
+                        const segs = Array.isArray(data.segments) ? data.segments : [];
+                        if (segs.length > 0) {
+                            for (const s of segs) {
+                                const t = (s && typeof s.text === 'string') ? s.text.trim() : '';
+                                if (!t || t === '。') continue;
+                                const div = document.createElement('div');
+                                div.className = 'realtime-line final';
+                                div.textContent = t;
+                                fullResult += t + '\n';
+                            }
+                        } else {
+                            const t = (finalText || '').trim();
+                            if (t && t !== '。') {
+                                const div = document.createElement('div');
+                                div.className = 'realtime-line final';
+                                div.textContent = t;
+                                fullResult += t + '\n';
+                            }
+                        }
+                    } catch (_) {}
+                }
+            }
+            
+            // 文件/实时模式均已在上方逐行累积到 fullResult，无需覆盖
+            
+            loadingDiv.style.display = 'none';
+            stopTranscribeBtn.disabled = true;
+            realtimeCard.style.display = 'block';
+            progressBar.style.width = '100%';
+        });
+        
+        socket.on('pri_iat_error', function(err) {
+            console.log('[IAT] 错误事件:', err);
+            // 检查是否为严重错误
+            if (err && err.error && (
+                err.error.includes('严重错误') || 
+                err.error.includes('30009') ||
+                err.error.includes('code=30009')
+            )) {
+                console.error('[IAT] 检测到严重错误，停止重连');
+                fatalErrorOccurred = true;
+                handleAstDisconnected('服务严重错误: ' + err.error);
+                return;
+            }
+
+            // 根据会话ID判断是哪个模式的错误
+            if (err && err.session_id) {
+                if (err.session_id.startsWith('file_')) {
+                    // 文件转写错误
+                    console.log('[IAT] 文件转写错误:', err);
+                } 
+            } 
+        });
+        
+        socket.on('pri_iat_disconnected', function(info) {
+            console.log('[IAT] 断开事件:', info);
+            
+            // 如果发生严重错误，不再尝试重连
+            if (fatalErrorOccurred) {
+                console.log('[IAT] 已发生严重错误，跳过自动重连');
+                handleAstDisconnected('因严重错误断开');
+                return;
+            }
+
+            // 根据会话ID判断是哪个模式的断开
+            if (info && info.session_id) {
+                if (info.session_id.startsWith('file_')) {
+                    console.log('[IAT] 文件转写会话断开:', info);
+                    isFileConnected = false;
+                } else if (info.session_id.startsWith('realtime_')) {
+                    // 实时录音断开：若仍在录音，自动尝试重连，不中断采集
+                    if (isTranscribing) {
+                        isRealtimeConnected = false;
+                        updateConnectionStatus('testing', '引擎断开，正在自动重连...');
+                        try { if (autoReconnectTimer) clearTimeout(autoReconnectTimer); } catch (_) {}
+                        reconnectAttempts = 0;
+                        const tryReconnect = () => {
+                            if (!isTranscribing) return; // 已手动停止则不再重连
+                            reconnectAttempts++;
+                            console.log('[IAT] 自动重连尝试次数:', reconnectAttempts);
+                            connectAst();
+                            waitForAstConnected(5000).then(ok => {
+                                if (ok) {
+                                    console.log('[IAT] 自动重连成功');
+                                    updateConnectionStatus('testing', '已重连，继续转写中');
+                                } else if (reconnectAttempts < MAX_RECONNECT_ATTEMPTS) {
+                                    autoReconnectTimer = setTimeout(tryReconnect, RECONNECT_DELAY_MS);
+                                } else {
+                                    console.warn('[IAT] 自动重连失败，停止录音');
+                                    handleAstDisconnected('实时服务重连失败');
+                                }
+                            });
+                        };
+                        tryReconnect();
+                    } else {
+                        handleAstDisconnected('IAT实时服务断开');
+                    }
+                }
+            } else {
+                // 兼容旧逻辑：无会话ID，按实时模式处理
+                if (isTranscribing) {
+                    isRealtimeConnected = false;
+                    updateConnectionStatus('testing', '引擎断开，正在自动重连...');
+                    try { if (autoReconnectTimer) clearTimeout(autoReconnectTimer); } catch (_) {}
+                    reconnectAttempts = 0;
+                    const tryReconnect = () => {
+                        if (!isTranscribing) return;
+                        reconnectAttempts++;
+                        connectAst();
+                        waitForAstConnected(5000).then(ok => {
+                            if (ok) {
+                                updateConnectionStatus('testing', '已重连，继续转写中');
+                            } else if (reconnectAttempts < MAX_RECONNECT_ATTEMPTS) {
+                                autoReconnectTimer = setTimeout(tryReconnect, RECONNECT_DELAY_MS);
+                            } else {
+                                handleAstDisconnected('实时服务重连失败');
+                            }
+                        });
+                    };
+                    tryReconnect();
+                } else {
+                    handleAstDisconnected('IAT实时服务断开');
+                }
+            }
+        });
+        
+        socket.on('connect', function(){
+            updateConnectionStatus('ready', 'Socket.IO 已连接');
+        });
+        
+        socket.on('disconnect', function(){
+            // updateConnectionStatus('disconnected', 'Socket.IO 已断开');
+            // try { handleAstDisconnected('Socket.IO 已断开'); } catch (_) {}
+        });
+        
+        const transcribeBtn = document.getElementById('transcribeBtn');
+        const stopTranscribeBtn = document.getElementById('stopTranscribeBtn');
+        const loadingDiv = document.getElementById('loadingDiv');
+        const progressBar = document.getElementById('progressBar');
+        const realtimeCard = document.getElementById('realtimeCard');
+        const realtimeResult = document.getElementById('realtimeResult');
+        
+        const clearResultBtn = document.getElementById('clearResultBtn');
+        const copyResultBtn = document.getElementById('copyResultBtn');
+        const downloadResultBtn = document.getElementById('downloadResultBtn');
+        const audioFormatSelect = document.getElementById('audioFormat');
+        const audioRateSelect = document.getElementById('audioRate');
+        const paramsPreviewInput = document.getElementById('paramsPreview');
+
+        // 参数更新与预览
+        function updateAudioParams() {
+            const aue = audioFormatSelect.value;
+            const rateStr = audioRateSelect.value;
+            
+            // 计算 Rate 数值
+            let rateVal = '16000';
+            if (rateStr === '8k') rateVal = '8000';
+            else if (rateStr === '24k') rateVal = '24000';
+            else if (rateStr === '32k') rateVal = '32000';
+            else rateVal = '16000';
+
+            // 构造预览对象 (模拟后端逻辑)
+            const previewParams = {
+                aue: aue,
+                rate: rateVal,
+                sid: "realtime_xxxx",
+                rst: "json",
+                rse: "utf8",
+                bos: "default",
+                eos: "600000",
+                dwa: "wpgs"
+            };
+            
+            paramsPreviewInput.value = JSON.stringify(previewParams);
+        }
+
+        audioFormatSelect.addEventListener('change', updateAudioParams);
+        audioRateSelect.addEventListener('change', updateAudioParams);
+        
+        // 初始化一次
+        updateAudioParams();
+
+        // 模式与实时控件
+        const fileMode = document.getElementById('fileMode');
+        const realtimeMode = document.getElementById('realtimeMode');
+        const fileUploadSection = document.getElementById('fileUploadSection');
+        const realtimeControls = document.getElementById('realtimeControls');
+        const startRecordingBtn = document.getElementById('startRecordingBtn');
+        const stopRecordingBtn = document.getElementById('stopRecordingBtn');
+        const volumeBar = document.getElementById('volumeBar');
+        
+        // 文件选择事件（文件模式）
+        audioFileInput.addEventListener('change', function() {
+            transcribeBtn.disabled = !this.files.length;
+        });
+
+        // 模式切换：文件 / 实时
+        fileMode.addEventListener('change', switchTranscriptionMode);
+        realtimeMode.addEventListener('change', switchTranscriptionMode);
+        // 默认进入实时录音模式，并更新界面状态
+        // 说明：此处只切换 UI 及按钮可用性，不主动连接服务
+        try {
+            // 默认勾选实时模式
+            realtimeMode.checked = true;
+            fileMode.checked = false;
+            // 根据当前选中模式更新显示区域
+            switchTranscriptionMode();
+        } catch (e) {
+            console.warn('初始化实时模式失败:', e);
+        }
+
+        // 录音按钮事件（实时模式，测试连接统一在顶部）
+        startRecordingBtn.addEventListener('click', startRealtimeRecording);
+        stopRecordingBtn.addEventListener('click', stopRealtimeRecording);
+        
+        // 结果操作按钮事件
+        if (clearResultBtn) {
+            clearResultBtn.addEventListener('click', function() {
+                if (confirm('确定要清空所有转写结果吗？')) {
+                    fullResult = '';
+                    realtimeResult.innerHTML = '';
+                    fileSegments = [];
+                    fileSegmentMap.clear();
+                    realtimeSegments = [];
+                    realtimeSegmentMap.clear();
+                    showSmallTip('结果已清空', 'success');
+                }
+            });
+        }
+        
+        if (copyResultBtn) {
+            copyResultBtn.addEventListener('click', function() {
+                if (!fullResult) {
+                    showSmallTip('没有可复制的内容', 'warning');
+                    return;
+                }
+                navigator.clipboard.writeText(fullResult).then(() => {
+                    showSmallTip('已复制到剪贴板', 'success');
+                }).catch(err => {
+                    console.error('复制失败:', err);
+                    showSmallTip('复制失败', 'danger');
+                });
+            });
+        }
+        
+        if (downloadResultBtn) {
+            downloadResultBtn.addEventListener('click', function() {
+                if (!fullResult) {
+                    showSmallTip('没有可下载的内容', 'warning');
+                    return;
+                }
+                const blob = new Blob([fullResult], { type: 'text/plain;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'transcription_result_' + new Date().toISOString().slice(0,19).replace(/[:T]/g, '-') + '.txt';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                showSmallTip('下载已开始', 'success');
+            });
+        }
+        
+        
+        
+        // 更新连接状态
+        function updateConnectionStatus(status, message) {
+            try { 
+                if (!connectionStatus) return;
+                connectionStatus.style.display = 'block';
+                if (connectionStatusText) {
+                    connectionStatusText.textContent = message;
+                }
+                // 清除旧的状态类
+                connectionStatus.classList.remove('ready', 'testing', 'connected', 'disconnected', 'file-mode');
+                // 添加新的状态类
+                if (status) {
+                    connectionStatus.classList.add(status);
+                }
+            } catch (e) {
+                console.error('更新状态失败:', e);
+            }
+        }
+
+        // 显示小文字提示
+        function showSmallTip(message, type = 'info') {
+            // 移除现有的提示
+            const existingTip = document.getElementById('smallTip');
+            if (existingTip) {
+                existingTip.remove();
+            }
+            
+            // 创建新的提示
+            const tip = document.createElement('div');
+            tip.id = 'smallTip';
+            tip.className = `small-tip small-tip-${type}`;
+            tip.textContent = message;
+            
+            // 添加到页面顶部
+            document.body.appendChild(tip);
+            
+            // 3秒后自动消失
+            setTimeout(() => {
+                if (tip.parentNode) {
+                    tip.remove();
+                }
+            }, 3000);
+        }
+        
+        // 停止转写（文件模式）
+        stopTranscribeBtn.addEventListener('click', function() {
+            if (fileSessionId) {
+                socket.emit('stop_pri_iat_transcription', { session_id: fileSessionId });
+                stopTranscribeBtn.disabled = true;
+            }
+        });
+
+        // 开始转写（通过后端Socket转发文件）
+        transcribeBtn.addEventListener('click', async function() {
+            // if (isTranscribing) { return; } // 允许重新开始
+            
+            // 如果已有活跃会话，先停止
+            if (fileSessionId && isFileConnected) {
+                 socket.emit('stop_pri_iat_transcription', { session_id: fileSessionId });
+            }
+
+            const audioFile = audioFileInput.files[0];
+            if (!audioFile) { alert('请选择音频文件'); return; }
+            const serverUrl = serverUrlInput.value.trim();
+            if (!serverUrl) { alert('请输入服务器地址'); return; }
+
+            isTranscribing = true;
+            fullResult = '';
+            
+            // 文件转写专用变量初始化
+            fileSegments = [];
+            fileSegmentMap.clear();
+            
+            transcribeBtn.disabled = true;
+            stopTranscribeBtn.disabled = false;
+            loadingDiv.style.display = 'block';
+            realtimeCard.style.display = 'block';
+            realtimeResult.innerHTML = '';
+            progressBar.style.width = '0%';
+
+            try {
+                // 预先读取并编码音频，避免建立连接后再耗时读取导致会话被引擎端关闭
+                const reader = new FileReader();
+                reader.readAsArrayBuffer(audioFile);
+                const arrayBuffer = await new Promise((resolve, reject) => {
+                    reader.onload = () => resolve(reader.result);
+                    reader.onerror = reject;
+                });
+                const bytes = new Uint8Array(arrayBuffer);
+                let binary = '';
+                const CHUNK_SIZE = 0x8000;
+                for (let i = 0; i < bytes.length; i += CHUNK_SIZE) {
+                    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK_SIZE));
+                }
+                const audioData = btoa(binary);
+
+                // 文件转写使用独立的连接和会话管理
+                fileSessionId = 'file_' + Math.random().toString(36).substr(2, 9) + '_' + Date.now();
+                
+                if (!isFileConnected) {
+                    // 文件转写专用连接逻辑
+                    socket.emit('join_pri_iat_session', { session_id: fileSessionId });
+                    // 等待文件转写连接成功
+                    const waitConnected = new Promise((resolve) => {
+                        const timeout = setTimeout(() => {
+                            socket.off('pri_iat_connected', onConnected);
+                            socket.off('pri_iat_error', onError);
+                            resolve(false);
+                        }, 30000);
+
+                        const onConnected = (data) => {
+                            if (data && data.session_id === fileSessionId) {
+                                clearTimeout(timeout);
+                                socket.off('pri_iat_connected', onConnected);
+                                socket.off('pri_iat_error', onError);
+                                isFileConnected = true;
+                                resolve(true);
+                            }
+                        };
+
+                        const onError = (err) => {
+                            clearTimeout(timeout);
+                            socket.off('pri_iat_connected', onConnected);
+                            socket.off('pri_iat_error', onError);
+                            resolve(false);
+                        };
+
+                        socket.on('pri_iat_connected', onConnected);
+                        socket.on('pri_iat_error', onError);
+                    });
+
+                    // 发送整段音频并携带服务器地址，服务端将按demo方式连接引擎
+                    socket.emit('send_pri_iat_audio_file', { 
+                        session_id: fileSessionId, 
+                        server_url: serverUrl, 
+                        audio_data: audioData, 
+                        file_name: audioFile.name || '', 
+                        mime_type: audioFile.type || '',
+                        aue: audioFormatSelect.value
+                    });
+
+                    const fileConnected = await waitConnected;
+                    if (!fileConnected) {
+                        throw new Error('文件转写服务连接失败');
+                    }
+                }
+                
+                // 发送动作已在 onConnected 回调中完成，这里不重复发送
+            } catch (error) {
+                console.error('转写错误:', error);
+                loadingDiv.style.display = 'none';
+                stopTranscribeBtn.disabled = true;
+                realtimeCard.style.display = 'block';
+                
+                // 更友好的错误提示
+                let errorMsg = '转写失败';
+                if (error.message) {
+                    errorMsg += `: ${error.message}`;
+                } else if (error.toString) {
+                    errorMsg += `: ${error.toString()}`;
+                }
+                
+                // 显示错误信息，但保留之前的转写结果
+                const errorDiv = document.createElement('div');
+                errorDiv.className = 'alert alert-danger mt-3';
+                errorDiv.innerHTML = `<i class="fa fa-exclamation-triangle me-2"></i>${errorMsg}`;
+                realtimeResult.appendChild(errorDiv);
+                
+                // 同时更新结果显示区域
+                
+            } finally {
+                isTranscribing = false;
+                transcribeBtn.disabled = false;
+            }
+        });
+
+        //========= 以下为实时录音（IAT，复用AST后端）逻辑 =========//
+        // 生成会话ID（仅用于实时会话）
+        function generateSessionId() {
+            // 使用随机字符串+时间戳，便于后端按房间推送
+            realtimeSessionId = 'realtime_' + Math.random().toString(36).substr(2, 9) + '_' + Date.now();
+        }
+
+        // 模式切换显示/隐藏区域
+        function switchTranscriptionMode() {
+            const isFile = fileMode.checked;
+            fileUploadSection.style.display = isFile ? 'block' : 'none';
+            realtimeControls.style.display = isFile ? 'none' : 'flex';
+            // 重置状态显示 - 始终显示实时结果区域
+            realtimeCard.style.display = 'block';
+            
+            if (isFile) {
+                // 切换到文件模式时，清除录音相关状态
+                // 只有在正在录音时才需要确认
+                if (scriptProcessor || isRealtimeConnected) {
+                    if (confirm('确定要切换到文件模式吗？当前录音状态将被清除。')) {
+                        // 停止录音并清理资源
+                        stopRealtimeRecording();
+                        // 断开WebSocket连接
+                        disconnectAst();
+                        // 重置连接状态
+                        updateConnectionStatus('file-mode', '文件模式就绪');
+                    } else {
+                        // 用户取消，恢复原来的选择状态
+                        realtimeMode.checked = true;
+                        fileMode.checked = false;
+                        // 更新状态栏显示当前实际状态
+                        if (isRealtimeConnected) {
+                            updateConnectionStatus('connected', '实时服务已连接');
+                        } else if (scriptProcessor) {
+                            updateConnectionStatus('testing', '录音中，正在转写...');
+                        } else {
+                            updateConnectionStatus('disconnected', '请点击"开始录音"连接服务');
+                        }
+                        return;
+                    }
+                } else {
+                    // 没有在录音，直接切换到文件模式
+                    updateConnectionStatus('file-mode', '文件模式就绪');
+                }
+            } else {
+                // 在实时模式下，允许直接点击开始录音唤起麦克风
+                startRecordingBtn.disabled = false;
+                // 更新状态栏显示当前实际状态
+                if (isRealtimeConnected) {
+                    updateConnectionStatus('connected', '实时服务已连接');
+                } else if (scriptProcessor) {
+                    updateConnectionStatus('testing', '录音中，正在转写...');
+                } else {
+                    updateConnectionStatus('disconnected', '请点击"开始录音"连接服务');
+                }
+            }
+        }
+
+        // 解析 WebSocket URL 获取 host 与 port
+        function parseWsServerUrl(url) {
+            try {
+                const u = new URL(url);
+                const host = u.hostname;
+                const port = u.port ? parseInt(u.port, 10) : (u.protocol.startsWith('wss') ? 443 : 80);
+                return { host, port };
+            } catch (e) {
+                return { host: null, port: null };
+            }
+        }
+
+        // 等待实时服务连接（带超时），用于“开始录音”前确保连接可用
+        // 参数：timeoutMs 超时时间（毫秒），默认 10000ms
+        async function waitForAstConnected(timeoutMs = 10000) {
+            return new Promise(resolve => {
+                // 若已经连接，直接返回
+                if (isRealtimeConnected) return resolve(true);
+                
+                console.log('[IAT] 等待连接成功...');
+                
+                const timeout = setTimeout(() => {
+                    cleanup();
+                    console.log('[IAT] 连接超时');
+                    resolve(false);
+                }, timeoutMs);
+                
+                const onConnected = (data) => { 
+                    console.log('[IAT] 收到连接成功事件:', data);
+                    if (data && data.session_id === realtimeSessionId) {
+                        cleanup(); 
+                        resolve(true); 
+                    }
+                };
+                
+                const onError = (err) => { 
+                    console.log('[IAT] 收到错误事件:', err);
+                    cleanup(); 
+                    resolve(false); 
+                };
+                
+                function cleanup() {
+                    try {
+                        if (socket && typeof socket.off === 'function') {
+                            socket.off('pri_iat_connected', onConnected);
+                            socket.off('pri_iat_error', onError);
+                        }
+                    } catch (_) {}
+                    clearTimeout(timeout);
+                }
+                
+                // 监听连接成功和错误事件
+                socket.on('pri_iat_connected', onConnected);
+                socket.on('pri_iat_error', onError);
+            });
+        }
+
+        // 已移除连接按钮：保留 connectAst() 供“开始录音”自动连接使用
+
+        // 使用原生 WebSocket 直连 IAT `/createRec`（不再通过 AST Socket 后端）
+        let iatWs = null; // IAT WebSocket 连接实例
+        let hasSentSessionParam = false; // 是否已发送首帧会话参数
+        let fatalErrorOccurred = false; // 是否发生严重错误
+        // 自动重连控制
+        let autoReconnectTimer = null;
+        let reconnectAttempts = 0;
+        const MAX_RECONNECT_ATTEMPTS = 5;
+        const RECONNECT_DELAY_MS = 2000;
+        function connectAst() {
+            const serverUrl = serverUrlInput.value.trim();
+            if (!serverUrl || !/^ws(s)?:\/\//.test(serverUrl)) { alert('请输入有效的 IAT WebSocket 地址，例如 ws://<ip>:<port>/createRec'); return; }
+            
+            // 如果发生过严重错误，阻止连接
+            if (fatalErrorOccurred) {
+                console.warn('[IAT] 已发生严重错误，阻止重连');
+                return;
+            }
+
+            generateSessionId();
+            console.log('[IAT] 正在连接，会话ID:', realtimeSessionId, '服务器地址:', serverUrl);
+            socket.emit('join_pri_iat_session', { session_id: realtimeSessionId });
+            socket.emit('start_pri_iat_transcription', { session_id: realtimeSessionId, server_url: serverUrl, session_params: buildSessionParam() });
+        }
+
+        // 断开 IAT 原生 WebSocket
+        function disconnectAst() {
+            if (realtimeSessionId) {
+                socket.emit('stop_pri_iat_transcription', { session_id: realtimeSessionId });
+            }
+            handleAstDisconnected('已断开IAT实时服务');
+        }
+
+        function handleAstDisconnected(reason) {
+            isRealtimeConnected = false;
+            try { if (preAudioKeepaliveTimer) clearInterval(preAudioKeepaliveTimer); } catch (_) {}
+            preAudioKeepaliveTimer = null;
+            try { realtimeSegmentMap.delete('current_sentence'); } catch (_) {}
+            // 停止采集链路并复位麦克风状态
+            try {
+                if (scriptProcessor) {
+                    try { scriptProcessor.onaudioprocess = null; } catch (_) {}
+                    scriptProcessor.disconnect();
+                    scriptProcessor = null;
+                }
+            } catch (_) {}
+            try {
+                if (streamSource) { streamSource.disconnect(); streamSource = null; }
+            } catch (_) {}
+            if (audioStream) {
+                try { audioStream.getTracks().forEach(track => track.stop()); } catch (_) {}
+                audioStream = null;
+            }
+            if (audioContext) {
+                try { audioContext.suspend(); } catch (_) {}
+                try { audioContext.close(); } catch (_) {}
+                audioContext = null;
+            }
+            try { if (pcmSendTimer) clearInterval(pcmSendTimer); } catch (_) {}
+            pcmSendTimer = null;
+            try { if (autoReconnectTimer) clearTimeout(autoReconnectTimer); } catch (_) {}
+            autoReconnectTimer = null;
+            stopVolumeMonitoring();
+            try { loadingDiv.style.display = 'none'; } catch (_) {}
+            progressBar.style.width = '0%';
+            isTranscribing = false;
+            updateConnectionStatus('disconnected', reason || '实时服务已断开');
+            startRecordingBtn.disabled = false;
+            stopRecordingBtn.disabled = true;
+        }
+
+        // ===== PCM 采集与分片发送（按 /createRec 协议，支持多采样率） =====
+        // 将 Float32Array 转换为 16-bit PCM（小端）
+        function floatTo16BitPCM(float32Arr) {
+            const out = new Uint8Array(float32Arr.length * 2);
+            let offset = 0;
+            for (let i = 0; i < float32Arr.length; i++) {
+                // 裁剪到 [-1,1]
+                let s = Math.max(-1, Math.min(1, float32Arr[i]));
+                // 转为 16-bit 有符号整数
+                s = s < 0 ? s * 0x8000 : s * 0x7FFF;
+                const val = s | 0;
+                out[offset++] = val & 0xFF;        // 低字节
+                out[offset++] = (val >> 8) & 0xFF; // 高字节
+            }
+            return out;
+        }
+
+        // 通用重采样函数
+        function resampleAudio(float32Arr, sourceRate, targetRate) {
+            if (sourceRate === targetRate) {
+                return floatTo16BitPCM(float32Arr);
+            }
+            const ratio = sourceRate / targetRate;
+            const newLen = Math.floor(float32Arr.length / ratio);
+            const out = new Uint8Array(newLen * 2);
+            let offset = 0;
+            for (let i = 0; i < newLen; i++) {
+                const idx = Math.floor(i * ratio);
+                // 简单的线性插值或最近邻（这里用最近邻足以满足语音需求）
+                let s = Math.max(-1, Math.min(1, float32Arr[idx]));
+                s = s < 0 ? s * 0x8000 : s * 0x7FFF;
+                const val = s | 0;
+                out[offset++] = val & 0xFF;
+                out[offset++] = (val >> 8) & 0xFF;
+            }
+            return out;
+        }
+
+        // 分片缓存与发送
+        let pcmPendingChunks = []; // 待发送的PCM分片（Uint8Array数组）
+        let pcmPendingBytes = 0;
+        
+        // 动态计算阈值：50ms 数据量
+        function getPcmThresholdBytes() {
+            const rateStr = audioRateSelect ? audioRateSelect.value : '16k';
+            const rate = parseInt(rateStr) * 1000; 
+            // 50ms * rate * 2 bytes/sample
+            return Math.floor(0.05 * rate * 2);
+        }
+        
+        const SEND_INTERVAL_MS = 50; // 发送节流：每 50ms 发送至多一帧
+        let pcmSendTimer = null; // 定时发送器句柄
+
+        // 连接建立到收到首个真实PCM之前的“静音保活”机制
+        let preAudioKeepaliveTimer = null; // 保活定时器
+        const KEEPALIVE_INTERVAL_MS = 50; 
+        
+        // 动态计算阈值：50ms 数据量
+        function getPcmThresholdBytes() {
+            const rateStr = audioRateSelect ? audioRateSelect.value : '16k';
+            const rate = parseInt(rateStr) * 1000; 
+            // 50ms * rate * 2 bytes/sample
+            return Math.floor(0.05 * rate * 2);
+        }
+
+        // 生成静音帧Base64
+        function getSilenceBase64() {
+            const size = getPcmThresholdBytes();
+            const silence = new Uint8Array(size);
+            return btoa(String.fromCharCode.apply(null, silence));
+        }
+
+        let isFirstPcmChunk = true;
+        let scriptProcessor = null;
+
+        function startKeepalive() {
+            if (preAudioKeepaliveTimer) clearInterval(preAudioKeepaliveTimer);
+            
+            const silenceB64 = getSilenceBase64();
+
+            // 立即发送一帧
+            if (isRealtimeConnected && isFirstPcmChunk) {
+                console.log('[IAT] 发送保活静音帧(Initial)...');
+                socket.emit('send_pri_iat_audio', { 
+                    session_id: realtimeSessionId, 
+                    audio_data: silenceB64, 
+                    end_flag: false 
+                });
+            }
+
+            preAudioKeepaliveTimer = setInterval(() => {
+                if (!isRealtimeConnected) {
+                    clearInterval(preAudioKeepaliveTimer);
+                    preAudioKeepaliveTimer = null;
+                    return;
+                }
+                // 如果已经有真实PCM数据入队/发送了，就停止保活
+                if (!isFirstPcmChunk) {
+                    console.log('[IAT] 检测到真实音频，停止保活');
+                    clearInterval(preAudioKeepaliveTimer);
+                    preAudioKeepaliveTimer = null;
+                    return;
+                }
+                // 发送静音帧
+                console.log('[IAT] 发送保活静音帧...');
+                socket.emit('send_pri_iat_audio', { 
+                    session_id: realtimeSessionId, 
+                    audio_data: silenceB64, 
+                    end_flag: false 
+                });
+            }, KEEPALIVE_INTERVAL_MS);
+        }
+
+        // IAT 会话参数（首帧携带）
+        function buildSessionParam() {
+            return {
+                sid: realtimeSessionId,
+                aue: audioFormatSelect ? audioFormatSelect.value : 'raw',
+                rst: 'json',
+                rate: audioRateSelect ? audioRateSelect.value : '16k',
+                // 延长 eos，减少静默时的服务端主动结束与断连
+                eos: '600000',
+                dwa: 'wpgs', // 开启中间结果流式返回
+                rse: 'utf8'
+            };
+        }
+
+        function enqueuePCM(u8arr) {
+            pcmPendingChunks.push(u8arr);
+            pcmPendingBytes += u8arr.length;
+            // 每当累计到阈值就发送一帧
+            // 在定时器中进行发送（节流），避免瞬间堆积导致服务端判停
+            if (!pcmSendTimer) {
+                pcmSendTimer = setInterval(() => {
+                    if (!isRealtimeConnected) return;
+                    const threshold = getPcmThresholdBytes();
+                    if (pcmPendingBytes < threshold) return;
+                    
+                    const out = new Uint8Array(threshold);
+                    let filled = 0;
+                    while (filled < threshold) {
+                        const head = pcmPendingChunks[0];
+                        const take = Math.min(head.length, threshold - filled);
+                        out.set(head.subarray(0, take), filled);
+                        filled += take;
+                        if (take === head.length) { pcmPendingChunks.shift(); } else { pcmPendingChunks[0] = head.subarray(take); }
+                        pcmPendingBytes -= take;
+                    }
+                    const b64 = btoa(String.fromCharCode.apply(null, out));
+                    socket.emit('send_pri_iat_audio', { session_id: realtimeSessionId, audio_data: b64, end_flag: false });
+                    isFirstPcmChunk = false;
+                }, SEND_INTERVAL_MS);
+            }
+        }
+
+        function flushRemainingPCMAsLast() {
+            // 将剩余PCM作为末帧发送；若无剩余则发送空末帧
+            let b64 = '';
+            if (pcmPendingBytes > 0) {
+                let total = 0;
+                for (const c of pcmPendingChunks) total += c.length;
+                const out = new Uint8Array(total);
+                let pos = 0;
+                for (const c of pcmPendingChunks) { out.set(c, pos); pos += c.length; }
+                b64 = btoa(String.fromCharCode.apply(null, out));
+            }
+            if (realtimeSessionId) {
+                socket.emit('send_pri_iat_audio', { session_id: realtimeSessionId, audio_data: b64, end_flag: true });
+            }
+            pcmPendingChunks = [];
+            pcmPendingBytes = 0;
+            isFirstPcmChunk = true;
+        }
+
+        // 真正的音频采集逻辑
+        async function startAudioCapture() {
+            try {
+                // 获取用户选择的采样率，若未选择则默认 16k
+                const targetRate = parseInt(audioRateSelect ? audioRateSelect.value : '16k') * 1000;
+                
+                // 获取麦克风权限与音频流
+                // 不指定 sampleRate，使用系统默认值以获得最佳兼容性，后续手动重采样
+                audioStream = await navigator.mediaDevices.getUserMedia({
+                    audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true }
+                });
+                
+                // 创建 AudioContext，同样使用默认采样率
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                streamSource = audioContext.createMediaStreamSource(audioStream);
+                
+                // 音量分析器（UI可视化，不影响采集）
+                analyser = audioContext.createAnalyser();
+                analyser.fftSize = 256;
+                streamSource.connect(analyser);
+                startVolumeMonitoring();
+
+                // 使用 ScriptProcessorNode 获取PCM数据
+                const BUFFER_SIZE = 4096; 
+                scriptProcessor = audioContext.createScriptProcessor(BUFFER_SIZE, 1, 1);
+                scriptProcessor.onaudioprocess = function(e) {
+                    const input = e.inputBuffer.getChannelData(0); // Float32Array
+                    const srcRate = audioContext.sampleRate; // 实际采样率
+                    
+                    // 重采样到目标采样率，并转为16-bit PCM
+                    const pcmData = resampleAudio(input, srcRate, targetRate);
+                    enqueuePCM(pcmData); // 入队并按阈值发送
+                };
+                streamSource.connect(scriptProcessor);
+                scriptProcessor.connect(audioContext.destination); // 某些浏览器需要连接到destination
+
+                // 更新UI与状态
+                isTranscribing = true;
+                loadingDiv.style.display = 'block';
+                realtimeCard.style.display = 'block';
+                startRecordingBtn.disabled = true;
+                stopRecordingBtn.disabled = false;
+                
+                updateConnectionStatus('connected', '正在录音中...');
+                console.log(`[IAT] 音频采集已启动 (Src: ${audioContext.sampleRate}Hz, Target: ${targetRate}Hz)`);
+            } catch (e) {
+                console.error('[IAT] 启动录音失败:', e);
+                alert('无法启动录音，请检查麦克风权限');
+                stopRealtimeRecording();
+            }
+        }
+
+        // 开始实时录音（使用 AudioContext + ScriptProcessor，采集原始PCM）
+        async function startRealtimeRecording() {
+            console.log('[IAT] 点击开始录音');
+            
+            // 重置严重错误标志，允许新会话尝试连接
+            fatalErrorOccurred = false;
+            
+            // 检查 Socket.IO 连接状态，若断开则尝试重连
+            if (socket && !socket.connected) {
+                console.log('[IAT] Socket.IO 未连接，尝试重连...');
+                socket.connect();
+                // 等待 Socket.IO 连接成功（简单等待 2 秒）
+                await new Promise(resolve => {
+                    const t = setTimeout(resolve, 2000);
+                    socket.once('connect', () => { clearTimeout(t); resolve(); });
+                });
+            }
+
+            // 先校验服务器地址，避免录音启动后因地址问题导致断连
+            const serverUrl = serverUrlInput.value.trim();
+            if (!serverUrl) { alert('请输入服务器地址'); return; }
+            
+            // 立即给出反馈
+            startRecordingBtn.disabled = true;
+            updateConnectionStatus('testing', '正在连接实时服务...');
+
+            // 启动新会话前重置实时展示与缓存，避免旧占位残留影响新呈现
+            try {
+                realtimeSegments = [];
+                realtimeSegmentMap.clear();
+                realtimeResult.innerHTML = '';
+                progressBar.style.width = '0%';
+            } catch (_) {}
+            
+            // 若未建立实时连接，先尝试连接并等待连接成功
+            if (!isRealtimeConnected) {
+                console.log('[IAT] 开始录音前检查连接状态...');
+                connectAst();
+                // 增加超时时间到 15s，防止后端连接引擎（10s超时）导致前端提前放弃
+                const ok = await waitForAstConnected(15000);
+                if (!ok) {
+                    console.log('[IAT] 连接失败');
+                    updateConnectionStatus('disconnected', '实时服务连接失败，请检查地址');
+                    alert('实时服务连接失败，请检查服务器地址后重试');
+                    startRecordingBtn.disabled = false;
+                    return;
+                }
+                console.log('[IAT] 连接成功');
+                isRealtimeConnected = true;
+                
+                // 立即启动静音保活，填补用户授权麦克风期间的时间空窗
+                startKeepalive();
+            }
+            
+            // 连接成功后，启动音频采集
+            await startAudioCapture();
+        }
+
+        // 停止实时录音（刷新末帧并清理资源）
+        function stopRealtimeRecording() {
+            // 刷新末帧（发送剩余PCM并标记结束）
+            flushRemainingPCMAsLast();
+            
+            // 显式告知后端停止会话，防止会话残留
+            if (realtimeSessionId) {
+                socket.emit('stop_pri_iat_transcription', { session_id: realtimeSessionId });
+            }
+            
+            // 标记连接断开，确保下次点击“开始录音”时创建新会话
+            isRealtimeConnected = false;
+            
+            // 断开采集链路
+            try {
+                if (scriptProcessor) {
+                    try { scriptProcessor.onaudioprocess = null; } catch (_) {}
+                    scriptProcessor.disconnect();
+                    scriptProcessor = null;
+                }
+            } catch (_) {}
+            try {
+                if (streamSource) { streamSource.disconnect(); streamSource = null; }
+            } catch (_) {}
+            if (audioStream) {
+                try { audioStream.getTracks().forEach(track => track.stop()); } catch (_) {}
+                audioStream = null;
+            }
+            if (audioContext) {
+                try { audioContext.suspend(); } catch (_) {}
+                try { audioContext.close(); } catch (_) {}
+                audioContext = null;
+            }
+            try { if (pcmSendTimer) clearInterval(pcmSendTimer); } catch (_) {}
+            pcmSendTimer = null;
+            
+            stopVolumeMonitoring();
+            try { loadingDiv.style.display = 'none'; } catch (_) {}
+            isTranscribing = false;
+            startRecordingBtn.disabled = false;
+            stopRecordingBtn.disabled = true;
+            
+            // 更新状态为就绪（或已断开），提示用户可以再次开始
+            updateConnectionStatus('disconnected', '录音结束');
+        }
+        
+        // 音量监测（可视化）
+        let volumeContext = null;
+        let volumeSource = null;
+        let volumeAnalyser = null;
+        let volumeDataArray = null;
+        let volumeAnimationFrame = null;
+        
+        function startVolumeMonitoring() {
+             if (!analyser) return;
+             const bufferLength = analyser.frequencyBinCount;
+             const dataArray = new Uint8Array(bufferLength);
+             
+             function drawVolume() {
+                 volumeAnimationFrame = requestAnimationFrame(drawVolume);
+                 analyser.getByteFrequencyData(dataArray);
+                 
+                 // 计算平均音量
+                 let sum = 0;
+                 for(let i = 0; i < bufferLength; i++) {
+                     sum += dataArray[i];
+                 }
+                 const average = sum / bufferLength;
+                 
+                 // 更新进度条宽度 (0-255 映射到 0-100%)
+                 const width = Math.min(100, Math.max(0, (average / 128) * 100));
+                 if (volumeBar) {
+                     volumeBar.style.width = width + '%';
+                     
+                     // 颜色变化
+                     if (width < 30) {
+                         volumeBar.style.background = 'linear-gradient(90deg, #28a745, #5cd65c)';
+                     } else if (width < 60) {
+                         volumeBar.style.background = 'linear-gradient(90deg, #28a745, #ffc107)';
+                     } else {
+                         volumeBar.style.background = 'linear-gradient(90deg, #28a745, #ffc107, #dc3545)';
+                     }
+                 }
+             }
+             
+             drawVolume();
+        }
+        
+        function stopVolumeMonitoring() {
+            if (volumeAnimationFrame) {
+                cancelAnimationFrame(volumeAnimationFrame);
+                volumeAnimationFrame = null;
+            }
+            if (volumeBar) {
+                volumeBar.style.width = '0%';
+            }
+        }
+
+    </script>
+</body>
+</html>

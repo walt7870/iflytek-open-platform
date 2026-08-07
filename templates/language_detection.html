@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>多语种识别</title>
+    <link href="{{ url_for('static', filename='css/bootstrap.min.css') }}" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/font-awesome.min.css') }}">
+    <style>
+        /* 继承统一颜色主题 */
+        :root {
+            --primary-color: #4f46e5;
+            --primary-light: #6366f1;
+            --primary-dark: #3730a3;
+            --secondary-color: #06b6d4;
+            --secondary-light: #0891b2;
+            --accent-color: #10b981;
+            --accent-light: #34d399;
+            --warning-color: #f59e0b;
+            --danger-color: #ef4444;
+            --success-color: #10b981;
+            --info-color: #3b82f6;
+            --light-bg: #f8fafc;
+            --card-bg: #ffffff;
+            --border-color: #e2e8f0;
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --text-muted: #94a3b8;
+        }
+        
+        body {
+            padding-top: 20px;
+            padding-bottom: 20px;
+            background-color: var(--light-bg);
+            color: var(--text-primary);
+        }
+        .card {
+            margin-bottom: 20px;
+            border: 1px solid var(--border-color);
+            box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+            border-radius: 12px;
+            background-color: var(--card-bg);
+        }
+        
+        .card-header {
+            background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%);
+            border-bottom: 1px solid var(--border-color);
+            border-radius: 12px 12px 0 0 !important;
+            color: white;
+        }
+        
+        .card-header h3 {
+            color: white !important;
+            font-weight: 600;
+        }
+        
+        .loading {
+            display: none;
+            text-align: left;
+            padding: 0;
+        }
+        .spinner-border {
+            width: 3rem;
+            height: 3rem;
+            color: var(--primary-color);
+        }
+        .result-card {
+            display: none;
+        }
+        .realtime-card {
+            display: none;
+        }
+        .language-badge {
+            font-size: 1.2rem;
+            padding: 0.5rem 1rem;
+            margin-bottom: 1rem;
+            background-color: var(--primary-color);
+            color: white;
+        }
+        .language-card {
+            border-left: 5px solid var(--primary-color);
+            background-color: var(--light-bg);
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+            border-radius: 0.5rem;
+        }
+        .language-icon {
+            font-size: 2.5rem;
+            margin-right: 1rem;
+            color: var(--primary-color);
+        }
+        .language-name {
+            font-size: 1.5rem;
+            font-weight: bold;
+        }
+        .language-code {
+            font-size: 1rem;
+            color: #6c757d;
+            margin-left: 0.5rem;
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.375rem;
+            font-weight: 500;
+            border: 1px solid transparent;
+        }
+        
+        /* 不同语言的背景颜色 */
+        .lang-zh { background-color: #ffebee; color: #c62828; border-color: #ffcdd2; }
+        .lang-en { background-color: #e8f5e8; color: #2e7d32; border-color: #c8e6c9; }
+        .lang-ja { background-color: #fff3e0; color: #ef6c00; border-color: #ffcc02; }
+        .lang-ko { background-color: #f3e5f5; color: #7b1fa2; border-color: #e1bee7; }
+        .lang-ru { background-color: #e3f2fd; color: #1565c0; border-color: #bbdefb; }
+        .lang-fr { background-color: #fce4ec; color: #ad1457; border-color: #f8bbd9; }
+        .lang-de { background-color: #fff8e1; color: #f57f17; border-color: #fff176; }
+        .lang-es { background-color: #e0f2f1; color: #00695c; border-color: #b2dfdb; }
+        .lang-it { background-color: #f1f8e9; color: #558b2f; border-color: #dcedc8; }
+        .lang-pt { background-color: #fafafa; color: #424242; border-color: #e0e0e0; }
+        .lang-ar { background-color: #fff9c4; color: #f9a825; border-color: #fff59d; }
+        .lang-hi { background-color: #ede7f6; color: #5e35b1; border-color: #d1c4e9; }
+        .lang-th { background-color: #e8eaf6; color: #3f51b5; border-color: #c5cae9; }
+        .lang-vi { background-color: #f9fbe7; color: #689f38; border-color: #f0f4c3; }
+        .lang-default { background-color: #f5f5f5; color: #616161; border-color: #e0e0e0; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-md-10">
+                <div class="card">
+                    <div class="card-header" style="background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%); color: white;">
+                        <h3 class="mb-0" style="color: white; font-weight: 600;">多语种识别</h3>
+                    </div>
+                    <div class="card-body">
+                        <form id="detectForm">
+                            <div class="mb-3">
+                                <label class="form-label">音频文件</label>
+                                <div id="fileUploadContainer"></div>
+                            </div>
+                            <div class="d-flex align-items-center">
+                                <button type="button" class="btn btn-primary" id="detectBtn" disabled>
+                                    <i class="fas fa-language"></i> 开始识别
+                                </button>
+                                <!-- 加载中提示移到这里 -->
+                                <div class="loading ms-2" id="detectLoading" style="vertical-align: middle;">
+                                    <div class="spinner-border spinner-border-sm text-primary" role="status" style="width: 1rem; height: 1rem;">
+                                        <span class="visually-hidden">加载中...</span>
+                                    </div>
+                                    <small class="text-muted">识别中，请稍候...</small>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+                
+                <!-- 加载中提示已移至按钮旁边 -->
+                
+                <!-- 实时识别结果 -->
+                <div class="card realtime-card" id="realtimeCard">
+                    <div class="card-header" style="background: linear-gradient(135deg, var(--info-color) 0%, #1e40af 100%); color: white;">
+                        <h5 class="mb-0" style="color: white; font-weight: 600;">识别进行中...</h5>
+                    </div>
+                    <div class="card-body">
+                        <p id="realtimeTranscription">等待识别结果...</p>
+                    </div>
+                </div>
+                
+                <!-- 识别结果 -->
+                <div class="card result-card" id="resultCard">
+                    <div class="card-header d-flex justify-content-between align-items-center" style="background: linear-gradient(135deg, var(--success-color) 0%, #059669 100%); color: white;">
+                        <h5 class="mb-0" style="color: white; font-weight: 600;">识别结果</h5>
+                        <button class="btn btn-sm btn-light" id="copyBtn">
+                            <i class="fas fa-copy"></i> 复制到剪贴板
+                        </button>
+                    </div>
+                    <div class="card-body">
+                        <!-- 语种显示区域 -->
+                        <div id="languageResult" class="language-card">
+                            <div class="d-flex align-items-center">
+                                <i class="fas fa-globe language-icon"></i>
+                                <div>
+                                    <div>
+                                        <span class="language-name" id="languageName">等待识别...</span>
+                                        <span class="language-code" id="languageCode"></span>
+                                    </div>
+                                    <div class="mt-2" id="languageDescription">上传音频文件开始识别</div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- 转写文本区域 (已注释) -->
+                        <!-- 
+                        <h5>转写文本：</h5>
+                        <div id="result" class="p-3 bg-light rounded"></div>
+                        -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script src="{{ url_for('static', filename='js/bootstrap.bundle.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/file-upload-component.js') }}"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // 初始化文件上传组件
+            const fileUpload = new FileUploadComponent({
+                containerId: 'fileUploadContainer',
+                inputId: 'audioFile',
+                accept: 'audio/*,.pcm',
+                supportedFormats: 'MP3, WAV, M4A, PCM, FLAC等',
+                onFileSelect: (file) => {
+                    console.log('文件已选择:', file.name);
+                    checkForm();
+                },
+                onFileRemove: () => {
+                    console.log('文件已移除');
+                    checkForm();
+                }
+            });
+            
+            // 获取DOM元素
+            const detectBtn = document.getElementById('detectBtn');
+            const detectLoading = document.getElementById('detectLoading');
+            const resultCard = document.getElementById('resultCard');
+            // const result = document.getElementById('result'); // 已注释
+            const languageName = document.getElementById('languageName');
+            const languageCode = document.getElementById('languageCode');
+            const languageDescription = document.getElementById('languageDescription');
+            const copyBtn = document.getElementById('copyBtn');
+            
+            // 语种代码到语种名称的映射
+            const languageMap = {
+                'zh': '中文',
+                'zh-cn': '中文（简体）',
+                'zh-tw': '中文（繁体）',
+                'en': '英语',
+                'ja': '日语',
+                'ko': '韩语',
+                'ru': '俄语',
+                'fr': '法语',
+                'de': '德语',
+                'es': '西班牙语',
+                'it': '意大利语',
+                'pt': '葡萄牙语',
+                'ar': '阿拉伯语',
+                'hi': '印地语',
+                'th': '泰语',
+                'vi': '越南语',
+                'ms': '马来语',
+                'id': '印尼语',
+                'tr': '土耳其语',
+                'fa': '波斯语',
+                'nl': '荷兰语',
+                'pl': '波兰语',
+                'sv': '瑞典语',
+                'fi': '芬兰语',
+                'da': '丹麦语',
+                'no': '挪威语',
+                'he': '希伯来语',
+                'el': '希腊语',
+                'hu': '匈牙利语',
+                'cs': '捷克语',
+                'ro': '罗马尼亚语',
+                'uk': '乌克兰语',
+                'bg': '保加利亚语',
+                'hr': '克罗地亚语',
+                'sk': '斯洛伐克语',
+                'sl': '斯洛文尼亚语',
+                'sr': '塞尔维亚语',
+                'lt': '立陶宛语',
+                'lv': '拉脱维亚语',
+                'et': '爱沙尼亚语'
+            };
+            
+            // 获取语种名称
+            function getLanguageName(code) {
+                return languageMap[code.toLowerCase()] || code;
+            }
+            
+            // 根据语言代码获取对应的CSS类
+            function getLanguageClass(langCode) {
+                const code = langCode.toLowerCase().replace('-', '');
+                const languageClasses = {
+                    'zh': 'lang-zh',
+                    'zhcn': 'lang-zh',
+                    'zhtw': 'lang-zh',
+                    'en': 'lang-en',
+                    'ja': 'lang-ja',
+                    'ko': 'lang-ko',
+                    'ru': 'lang-ru',
+                    'fr': 'lang-fr',
+                    'de': 'lang-de',
+                    'es': 'lang-es',
+                    'it': 'lang-it',
+                    'pt': 'lang-pt',
+                    'ar': 'lang-ar',
+                    'hi': 'lang-hi',
+                    'th': 'lang-th',
+                    'vi': 'lang-vi'
+                };
+                return languageClasses[code] || 'lang-default';
+            }
+            const realtimeCard = document.getElementById('realtimeCard');
+            const realtimeTranscription = document.getElementById('realtimeTranscription');
+            
+            // 检查表单是否填写完整
+            function checkForm() {
+                // 检查是否有音频文件
+                const selectedFile = fileUpload.getSelectedFile();
+                detectBtn.disabled = !selectedFile;
+            }
+            
+            // 处理识别请求
+            detectBtn.addEventListener('click', function() {
+                const selectedFile = fileUpload.getSelectedFile();
+                if (!selectedFile) {
+                    alert('请选择音频文件');
+                    return;
+                }
+                
+                // 显示加载中
+                detectLoading.style.display = 'inline-block';
+                resultCard.style.display = 'none';
+                realtimeCard.style.display = 'block';
+                realtimeTranscription.innerHTML = '等待识别结果...';
+                
+                // 创建表单数据
+                const formData = new FormData();
+                formData.append('audio', selectedFile);
+                const globalAppid = parent.document.getElementById('global_appid')?.value;
+                const globalApiKey = parent.document.getElementById('global_api_key')?.value;
+                const globalApiSecret = parent.document.getElementById('global_api_secret')?.value;
+                if (globalAppid) formData.append('appid', globalAppid);
+                if (globalApiKey) formData.append('api_key', globalApiKey);
+                if (globalApiSecret) formData.append('api_secret', globalApiSecret);
+                
+                // 发送请求
+                fetch('/kfpt/api/detect_language', {
+                    method: 'POST',
+                    body: formData
+                })
+                .then(response => response.json())
+                .then(data => {
+                    // 隐藏加载中
+                    detectLoading.style.display = 'none';
+                    
+                    if (data.error) {
+                        // 显示错误
+                        realtimeCard.style.display = 'none';
+                        // result.innerHTML = `<div class="alert alert-danger">${data.error}</div>`; // 已注释
+                        languageName.textContent = '识别失败';
+                        languageCode.textContent = '';
+                        languageDescription.textContent = `语种识别请求失败: ${data.error}`;
+                        resultCard.style.display = 'block';
+                    } else if (data.success) {
+                        // 显示结果
+                        realtimeCard.style.display = 'none';
+                        
+                        // 显示识别的语种
+                        const langCode = data.detected_language || '未知';
+                        const langName = getLanguageName(langCode);
+                        
+                        languageName.textContent = langName;
+                        languageCode.textContent = `(${langCode})`;
+                        
+                        // 为语言代码添加颜色样式
+                        languageCode.className = `language-code ${getLanguageClass(langCode)}`;
+                        
+                        // 设置语种描述
+                        languageDescription.textContent = `识别结果：该音频的语种为${langName}`;
+                        
+                        // 转写文本部分已注释
+                        // result.innerHTML = data.text ? data.text.replace(/\n/g, '<br>') : '无转写文本';
+                        
+                        resultCard.style.display = 'block';
+                    }
+                })
+                .catch(error => {
+                    console.error('识别请求失败:', error);
+                    detectLoading.style.display = 'none';
+                    realtimeCard.style.display = 'none';
+                    // result.innerHTML = `<div class="alert alert-danger">请求失败: ${error.message}</div>`; // 已注释
+                    languageName.textContent = '识别失败';
+                    languageCode.textContent = '';
+                    languageDescription.textContent = `语种识别过程中出现错误: ${error.message}`;
+                    resultCard.style.display = 'block';
+                });
+            });
+            
+            // 复制识别结果到剪贴板
+            copyBtn.addEventListener('click', function() {
+                const text = `识别语种: ${languageName.textContent} ${languageCode.textContent}`;
+                navigator.clipboard.writeText(text).then(() => {
+                    // 显示复制成功提示
+                    const originalText = copyBtn.innerHTML;
+                    copyBtn.innerHTML = '<i class="fas fa-check"></i> 已复制';
+                    setTimeout(() => {
+                        copyBtn.innerHTML = originalText;
+                    }, 2000);
+                }).catch(err => {
+                    console.error('复制失败:', err);
+                });
+            });
+        });
+    </script>
+</body>
+</html>

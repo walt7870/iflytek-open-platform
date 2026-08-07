@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>录音文件转写</title>
+    <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='favicon.ico') }}">
+    <link href="{{ url_for('static', filename='css/bootstrap.min.css') }}" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/font-awesome.min.css') }}">
+    <style>
+        :root {
+            --page-bg: #f7fafc;
+            --panel-bg: #ffffff;
+            --border: #dbe3ef;
+            --text-main: #162033;
+            --text-muted: #697386;
+            --active: #4f46e5;
+            --active-soft: #eef0fe;
+            --blue: #2563eb;
+        }
+
+        html, body { height: 100%; }
+
+        body {
+            margin: 0;
+            background: var(--page-bg);
+            color: var(--text-main);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+            overflow: hidden;
+        }
+
+        .ft-workspace {
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            padding: 12px 14px;
+            gap: 10px;
+        }
+
+        .workspace-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            min-height: 38px;
+        }
+
+        .workspace-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 1.05rem;
+            font-weight: 700;
+            margin: 0;
+        }
+
+        .workspace-title i { color: var(--blue); }
+
+        .workspace-note {
+            color: var(--text-muted);
+            font-size: 0.82rem;
+            margin: 0;
+            white-space: nowrap;
+        }
+
+        .ft-tabs {
+            display: flex;
+            gap: 8px;
+            border-bottom: 1px solid var(--border);
+            background: var(--panel-bg);
+            padding: 8px 8px 0;
+            border-radius: 8px 8px 0 0;
+            overflow-x: auto;
+            flex: 0 0 auto;
+        }
+
+        .ft-tabs .nav-link {
+            border: 1px solid transparent;
+            border-bottom: 0;
+            color: var(--text-muted);
+            font-weight: 650;
+            min-height: 38px;
+            padding: 8px 16px;
+            border-radius: 8px 8px 0 0;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            white-space: nowrap;
+        }
+
+        .ft-tabs .nav-link.active {
+            color: var(--active);
+            background: var(--active-soft);
+            border-color: #c7c9f5;
+        }
+
+        .ft-body {
+            min-height: 0;
+            flex: 1;
+            background: var(--panel-bg);
+            border: 1px solid var(--border);
+            border-top: 0;
+            border-radius: 0 0 8px 8px;
+            overflow: hidden;
+        }
+
+        .tab-content, .tab-pane { height: 100%; }
+
+        .tab-pane {
+            transition: none;
+        }
+
+        .tab-pane.fade {
+            opacity: 1;
+        }
+
+        .ft-frame {
+            width: 100%;
+            height: 100%;
+            border: 0;
+            display: block;
+            background: #fff;
+        }
+
+        .loading-pane {
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-muted);
+            gap: 10px;
+            font-size: 0.92rem;
+        }
+
+        @media (max-width: 768px) {
+            .ft-workspace { padding: 8px; }
+            .workspace-head { align-items: flex-start; flex-direction: column; gap: 4px; }
+            .workspace-note { white-space: normal; }
+            .ft-tabs .nav-link { padding: 8px 12px; font-size: 0.92rem; }
+        }
+    </style>
+</head>
+
+<body>
+    <main class="ft-workspace">
+        <header class="workspace-head">
+            <h1 class="workspace-title">
+                <i class="fas fa-file-audio"></i>
+                <span>录音文件转写</span>
+            </h1>
+            <p class="workspace-note">标准版本与大模型版本统一入口</p>
+        </header>
+
+        <ul class="nav ft-tabs" id="ftGroupTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" id="standard-ft-tab" data-bs-toggle="tab" data-bs-target="#standard-ft" type="button" role="tab" aria-controls="standard-ft" aria-selected="true" data-frame-src="/kfpt/file_transcription/standard" data-sub="standard">
+                    <i class="fas fa-file-audio"></i>
+                    标准版本
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="llm-ft-tab" data-bs-toggle="tab" data-bs-target="#llm-ft" type="button" role="tab" aria-controls="llm-ft" aria-selected="false" data-frame-src="/kfpt/file_transcription/llm" data-sub="llm">
+                    <i class="fas fa-brain"></i>
+                    大模型版本
+                </button>
+            </li>
+        </ul>
+
+        <section class="ft-body">
+            <div class="tab-content" id="ftGroupTabContent">
+                <div class="tab-pane fade show active" id="standard-ft" role="tabpanel" aria-labelledby="standard-ft-tab">
+                    <iframe class="ft-frame" title="录音文件转写 - 标准版本" src="/kfpt/file_transcription/standard"></iframe>
+                </div>
+                <div class="tab-pane fade" id="llm-ft" role="tabpanel" aria-labelledby="llm-ft-tab">
+                    <div class="loading-pane">
+                        <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                        <span>正在加载大模型版本...</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script src="{{ url_for('static', filename='js/bootstrap.bundle.min.js') }}"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const STORAGE_KEY = 'lastFileTranscriptionSub';
+            const tabButtons = document.querySelectorAll('#ftGroupTabs button[data-bs-toggle="tab"]');
+            const subToTabId = { 'standard': 'standard-ft-tab', 'llm': 'llm-ft-tab' };
+
+            function ensureFrame(button) {
+                const targetSelector = button.getAttribute('data-bs-target');
+                const pane = document.querySelector(targetSelector);
+                if (!pane || pane.querySelector('iframe')) return;
+                const iframe = document.createElement('iframe');
+                iframe.className = 'ft-frame';
+                iframe.title = button.textContent.trim();
+                iframe.src = button.getAttribute('data-frame-src');
+                pane.innerHTML = '';
+                pane.appendChild(iframe);
+            }
+
+            // 把子页签选择同步给浏览器地址：父页面 hash 记为 file-transcription-<sub>，
+            // 这样可直接通过 #file-transcription-standard / #file-transcription-llm 导航。
+            function syncParentHash(sub) {
+                localStorage.setItem(STORAGE_KEY, sub);
+                try {
+                    const targetHash = '#file-transcription-' + sub;
+                    if (window.top && window.top !== window.self) {
+                        if (window.top.location.hash !== targetHash) {
+                            window.top.location.hash = targetHash;
+                        }
+                    } else if (window.location.hash !== targetHash) {
+                        window.location.hash = targetHash;
+                    }
+                } catch (e) { /* 跨域兜底：忽略 */ }
+            }
+
+            tabButtons.forEach(function(button) {
+                button.addEventListener('shown.bs.tab', function(event) {
+                    ensureFrame(event.target);
+                    syncParentHash(event.target.getAttribute('data-sub'));
+                });
+            });
+
+            // 决定初始子页签：?tab= / hash 优先，其次 localStorage，最后默认标准版
+            function resolveInitialSub() {
+                const params = new URLSearchParams(window.location.search);
+                let requested = params.get('tab') || window.location.hash.replace('#', '');
+                requested = (requested || '').replace(/^file-transcription-?/, '');
+                if (subToTabId[requested]) return requested;
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (subToTabId[saved]) return saved;
+                return 'standard';
+            }
+
+            const initialSub = resolveInitialSub();
+            if (initialSub !== 'standard') {
+                const btn = document.getElementById(subToTabId[initialSub]);
+                if (btn) bootstrap.Tab.getOrCreateInstance(btn).show();
+            } else {
+                syncParentHash('standard');
+            }
+
+            // 允许外层通过 postMessage 切换子页签（深链导航时父页面通知 iframe）
+            window.addEventListener('message', function(e) {
+                const data = e.data;
+                if (!data || data.type !== 'file-transcription:select') return;
+                const sub = data.sub;
+                if (subToTabId[sub]) {
+                    const btn = document.getElementById(subToTabId[sub]);
+                    if (btn) bootstrap.Tab.getOrCreateInstance(btn).show();
+                }
+            });
+        });
+    </script>
+</body>
+
+</html>

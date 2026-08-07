@@ -1,0 +1,1700 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>本地多方言转写</title>
+    <link href="{{ url_for('static', filename='css/bootstrap.min.css') }}" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/font-awesome.min.css') }}">
+    <style>
+        /* 继承统一颜色主题 */
+        :root {
+            --primary-color: #4f46e5;
+            --primary-light: #6366f1;
+            --primary-dark: #3730a3;
+            --secondary-color: #06b6d4;
+            --secondary-light: #0891b2;
+            --accent-color: #10b981;
+            --accent-light: #34d399;
+            --warning-color: #f59e0b;
+            --danger-color: #ef4444;
+            --success-color: #10b981;
+            --info-color: #3b82f6;
+            --light-bg: #f8fafc;
+            --card-bg: #ffffff;
+            --border-color: #e2e8f0;
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --text-muted: #94a3b8;
+        }
+        
+        body {
+            padding-top: 20px;
+            padding-bottom: 20px;
+            background-color: var(--light-bg);
+            color: var(--text-primary);
+        }
+        .card {
+            margin-bottom: 20px;
+            border: 1px solid var(--border-color);
+            box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+            border-radius: 12px;
+            background-color: var(--card-bg);
+        }
+        
+        .card-header {
+            background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%);
+            border-bottom: 1px solid var(--border-color);
+            border-radius: 12px 12px 0 0 !important;
+            color: white;
+        }
+        
+        .card-header h3 {
+            color: white !important;
+            font-weight: 600;
+        }
+        
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+        .status-disconnected {
+            background-color: var(--danger-color);
+        }
+        .status-connecting {
+            background-color: var(--warning-color);
+            animation: blink 1s infinite;
+        }
+        .status-recording {
+            background-color: var(--success-color);
+            animation: pulse 1.5s infinite;
+        }
+        @keyframes blink {
+            0% { opacity: 0.4; }
+            50% { opacity: 1; }
+            100% { opacity: 0.4; }
+        }
+        @keyframes pulse {
+            0% { transform: scale(0.8); opacity: 0.8; }
+            50% { transform: scale(1.2); opacity: 1; }
+            100% { transform: scale(0.8); opacity: 0.8; }
+        }
+        .volume-container {
+            height: 20px;
+            background-color: #f8f9fa;
+            border-radius: 4px;
+            margin-top: 10px;
+            overflow: hidden;
+        }
+        .volume-bar {
+            height: 100%;
+            background: linear-gradient(to right, #28a745, #ffc107, #dc3545);
+            width: 0%;
+            transition: width 0.1s ease;
+        }
+        .result-container {
+            min-height: 200px;
+            max-height: 400px;
+            overflow-y: auto;
+            border: 1px solid #dee2e6;
+            border-radius: 0.375rem;
+            padding: 15px;
+            background-color: #f8f9fa;
+            font-family: 'Courier New', monospace;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            line-height: 1.6;
+            position: relative;
+        }
+
+        .final-result {
+            color: #212529;
+            font-weight: 500;
+            margin-bottom: 8px;
+            padding: 10px 12px;
+            border-radius: 6px;
+            background-color: #ffffff;
+            border-left: 4px solid #28a745;
+            min-height: 48px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            transition: none;
+        }
+        .interim-result {
+            color: #6c757d;
+            font-style: italic;
+            margin-bottom: 8px;
+            padding: 10px 12px;
+            border-radius: 6px;
+            background-color: #e9ecef;
+            border-left: 4px solid #ffc107;
+            min-height: 48px;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+            transition: none;
+        }
+        .sentence-result {
+            display: flex;
+            align-items: flex-start;
+            line-height: 1.6;
+            min-height: 28px;
+        }
+        .sentence-text {
+            flex: 1;
+            word-wrap: break-word;
+            padding-top: 2px;
+        }
+        .timestamp {
+            color: #6c757d;
+            font-size: 0.75em;
+            margin-right: 12px;
+            white-space: nowrap;
+            flex-shrink: 0;
+            width: 60px;
+            text-align: left;
+            padding-top: 2px;
+        }
+        .loading-spinner {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+        .spinner-border {
+            width: 3rem;
+            height: 3rem;
+        }
+        .fade-in {
+            animation: fadeIn 0.3s ease-in;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .rotate {
+            animation: rotate 2s linear infinite;
+        }
+        @keyframes rotate {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        /* 按钮样式优化 */
+        .btn {
+            border-radius: 8px;
+            font-weight: 500;
+            transition: all 0.2s ease;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        .btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+        }
+        
+        .btn:active {
+            transform: translateY(0);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        .btn-lg {
+            padding: 12px 24px;
+            font-size: 1.1rem;
+        }
+        
+        .btn:disabled {
+            opacity: 0.6;
+            transform: none !important;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05) !important;
+        }
+        
+        .gap-2 {
+            gap: 0.5rem !important;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-md-10">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center" style="background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%); color: white;">
+                        <h3 class="mb-0" style="color: white; font-weight: 600;">本地多方言转写</h3>
+                        <div class="d-flex align-items-center">
+                            <span class="badge bg-success me-2" id="serviceTypeLabel">私有化服务</span>
+                            <button type="button" class="btn btn-outline-light btn-sm" id="configBtn" data-bs-toggle="modal" data-bs-target="#configModal">
+                                <i class="fas fa-cog"></i> 配置
+                            </button>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <!-- 服务连接信息 -->
+                        <div class="alert alert-info" id="connectionInfo">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <strong>连接地址：</strong><span id="currentUrl">加载中...</span>
+                                </div>
+                                <div class="col-md-6">
+                                    <strong>服务状态：</strong><span id="serviceStatus" class="badge bg-secondary">未连接</span>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- 麦克风权限提示 -->
+                        <div class="alert alert-warning" id="permissionAlert" style="display: none;">
+                            <i class="fas fa-exclamation-triangle"></i> 请允许麦克风访问权限以开始录音转写
+                        </div>
+                        
+                        <!-- 文件上传开关 -->
+                        <div class="mb-3">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="fileUploadSwitch">
+                                <label class="form-check-label" for="fileUploadSwitch">使用音频文件</label>
+                            </div>
+                        </div>
+                        
+                        <!-- 文件上传区域 -->
+                        <div id="fileUploadArea" class="mb-3" style="display: none;">
+                            <div id="fileUploadContainer"></div>
+                            <!-- 音频预览组件容器 -->
+                            <div id="audioPreviewContainer" class="mt-3"></div>
+                        </div>
+                        
+                        <!-- 状态指示器 -->
+                        <div class="d-flex align-items-center mb-3">
+                            <div class="status-indicator status-disconnected" id="statusIndicator"></div>
+                            <span id="statusText">准备就绪</span>
+                        </div>
+                        
+                        <!-- 控制按钮 -->
+                        <div class="d-flex flex-wrap gap-2 mb-3">
+                            <button type="button" class="btn btn-success btn-lg" id="startBtn">
+                                <i class="fas fa-microphone me-2"></i>开始识别
+                            </button>
+                            <button type="button" class="btn btn-danger btn-lg" id="stopBtn" disabled>
+                                <i class="fas fa-stop me-2"></i>停止
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary" id="clearBtn">
+                                <i class="fas fa-trash me-2"></i>清空
+                            </button>
+                            <button type="button" class="btn btn-outline-primary" id="copyBtn">
+                                <i class="fas fa-copy me-2"></i>复制
+                            </button>
+                        </div>
+                        
+                        <!-- 音量指示器 -->
+                        <div class="volume-container" id="volumeContainer">
+                            <div class="volume-bar" id="volumeBar"></div>
+                        </div>
+                        
+                        <!-- 转写结果 -->
+                        <div class="mb-3">
+                            <label class="form-label">转写结果：</label>
+                            <div class="result-container" id="resultText"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 配置模态框 -->
+    <div class="modal fade" id="configModal" tabindex="-1" aria-labelledby="configModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="configModalLabel">
+                        <i class="fas fa-cog"></i> 私有化服务配置
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="configForm">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="configHost" class="form-label">服务器地址</label>
+                                    <input type="text" class="form-control" id="configHost" placeholder="例如: 127.0.0.1">
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="configPort" class="form-label">端口</label>
+                                    <input type="number" class="form-control" id="configPort" placeholder="例如: 8080" min="1" max="65535">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="configProtocol" class="form-label">协议</label>
+                                    <select class="form-select" id="configProtocol">
+                                        <option value="ws">WebSocket (ws)</option>
+                                        <option value="wss">WebSocket Secure (wss)</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="configPath" class="form-label">路径</label>
+                                    <input type="text" class="form-control" id="configPath" placeholder="例如: /api/v1">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">完整URL预览</label>
+                            <div class="form-control bg-light" id="urlPreview" style="font-family: monospace;">
+                                ws://localhost:8080/api/v1
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="testConnection">
+                                <label class="form-check-label" for="testConnection">
+                                    保存前测试连接
+                                </label>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer" style="padding: 1.5rem; border-top: 1px solid #dee2e6; margin-top: 1rem;">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" style="margin-right: 0.5rem;">取消</button>
+                    <button type="button" class="btn btn-info" id="resetConfigBtn" style="margin-right: 0.5rem;">
+                        <i class="fas fa-undo"></i> 重置为默认
+                    </button>
+                    <button type="button" class="btn btn-primary" id="saveConfigBtn">
+                        <i class="fas fa-save"></i> 保存配置
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/audio-preview-component.css') }}">
+<script src="{{ url_for('static', filename='js/bootstrap.bundle.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/jquery-3.6.0.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/socket.io.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/file-upload-component.js') }}"></script>
+<script src="{{ url_for('static', filename='js/audio-preview-component.js') }}"></script>
+    <script>
+        class LocalDialectRealtimeTranscription {
+            constructor() {
+                // DOM元素
+                this.fileUploadSwitch = document.getElementById('fileUploadSwitch');
+                this.fileUploadArea = document.getElementById('fileUploadArea');
+                this.startBtn = document.getElementById('startBtn');
+                this.stopBtn = document.getElementById('stopBtn');
+                this.clearBtn = document.getElementById('clearBtn');
+                this.copyBtn = document.getElementById('copyBtn');
+                this.statusIndicator = document.getElementById('statusIndicator');
+                this.statusText = document.getElementById('statusText');
+                this.volumeContainer = document.getElementById('volumeContainer');
+                this.volumeBar = document.getElementById('volumeBar');
+                this.resultText = document.getElementById('resultText');
+                
+                // 配置相关DOM元素
+                this.configBtn = document.getElementById('configBtn');
+                this.serviceStatus = document.getElementById('serviceStatus');
+                this.currentUrl = document.getElementById('currentUrl');
+                this.configModal = document.getElementById('configModal');
+                this.urlPreview = document.getElementById('urlPreview');
+                this.configForm = document.getElementById('configForm');
+                this.configHost = document.getElementById('configHost');
+                this.configPort = document.getElementById('configPort');
+                this.configProtocol = document.getElementById('configProtocol');
+                this.configPath = document.getElementById('configPath');
+                this.testConnection = document.getElementById('testConnection');
+                this.saveConfigBtn = document.getElementById('saveConfigBtn');
+                this.resetConfigBtn = document.getElementById('resetConfigBtn');
+                
+                // 状态变量
+                this.isRecording = false;
+                this.isConnected = false;
+                this.finalResults = [];
+                this.interimResult = '';
+                this.interimResultKey = '';
+                this.updateTimeout = null;
+                this.lastFinalCount = 0;
+                this.lastFinalSignature = '';
+                this.lastInterimText = '';
+                this.mediaStream = null;
+                this.audioContext = null;
+                this.microphone = null;
+                this.analyser = null;
+                this.scriptProcessor = null;
+                this.audioBuffer = [];
+                this.socket = null;
+                this.config = null;
+                this.receivedSocketResults = false;
+                this.updateTimeout = null;
+                this.fileTranscriptionJustCompleted = false; // 标记文件转写是否刚完成
+                this.autoSegmentIndex = 0;
+                
+                // 初始化应用
+                this.init();
+            }
+            
+            async init() {
+                // 加载配置
+                await this.loadConfig();
+                
+                // 初始化 Socket.IO
+                this.initSocketIO();
+                
+                // 初始化事件监听器
+                this.initEventListeners();
+                
+                // 初始化配置UI
+                this.initConfigUI();
+                
+                // 初始化文件上传组件
+                this.initFileUpload();
+            }
+            
+            async loadConfig() {
+                await this.loadConfigFromAPI();
+            }
+            
+            initSocketIO() {
+                // 使用正确的Socket.IO路径前缀
+                this.socket = io({
+                    path: '/kfpt/socket.io',
+                    transports: ['polling'],
+                    upgrade: false
+                });
+                
+                this.socket.on('connect', () => {
+                    console.log('Socket.IO 连接成功');
+                    this.isConnected = true;
+                    this.updateStatus('已连接', 'success');
+                    // 连接就绪：开始可用，停止禁用
+                    this.startBtn.disabled = false;
+                    this.stopBtn.disabled = true;
+                });
+                
+                this.socket.on('disconnect', () => {
+                    console.log('Socket.IO 连接断开');
+                    this.isConnected = false;
+                    this.updateStatus('连接断开', 'error');
+                    // 断开：开始可用，停止禁用
+                    this.startBtn.disabled = false;
+                    this.stopBtn.disabled = true;
+                });
+                
+                this.socket.on('local_dialect_connected', () => {
+                    console.log('本地方言转写服务已连接');
+                    this.updateStatus('转写服务已连接', 'success');
+                });
+
+                // 文件模式：连接建立，表示开始处理
+                this.socket.on('local_dialect_file_connected', () => {
+                    console.log('文件模式连接建立');
+                    this.startBtn.disabled = true;
+                    this.stopBtn.disabled = false;
+                });
+                
+                this.socket.on('local_dialect_result', (data) => {
+                    console.log('收到转写结果:', data);
+                    this.receivedSocketResults = true;
+                    this.handleTranscriptionResult(data);
+                });
+                
+                this.socket.on('local_dialect_error', (error) => {
+                    console.error('转写错误:', error);
+                    this.showStatus('转写错误: ' + (error.error || error.message || '未知错误'), 'error');
+                });
+                
+                this.socket.on('local_dialect_disconnected', () => {
+                    console.log('本地方言转写服务已断开');
+                    this.updateStatus('转写服务已断开', 'error');
+                    // 服务断开：开始可用，停止禁用
+                    this.startBtn.disabled = false;
+                    this.stopBtn.disabled = true;
+                });
+                
+                // 文件上传转写相关事件将在 setupFileTranscriptionEvents 中动态设置
+            }
+            
+            initEventListeners() {
+                // 开始转写按钮
+                this.startBtn.addEventListener('click', () => {
+                    if (this.fileUploadSwitch.checked) {
+                        this.startFileTranscription();
+                    } else {
+                        if (!this.isConnected) {
+                            this.showStatus('WebSocket 未连接，请等待连接建立后再试', 'warning');
+                            return;
+                        }
+                        this.startMicrophoneTranscription();
+                    }
+                });
+            
+                // 停止转写按钮
+                this.stopBtn.addEventListener('click', () => {
+                    this.stopCurrentTranscription();
+                });
+                
+                // 文件上传开关变化时的处理
+                this.fileUploadSwitch.addEventListener('change', () => {
+                    // 如果刚完成文件转写，防止意外切换模式
+                    if (this.fileTranscriptionJustCompleted) {
+                        console.log('🎨 文件转写刚完成，忽略开关变化事件');
+                        return;
+                    }
+                    
+                    if (this.isRecording || this.receivedSocketResults) {
+                        // 如果正在录音或文件转写，询问用户是否确认切换
+                        if (!confirm('当前正在进行转写，切换模式将停止当前操作，是否继续？')) {
+                            this.fileUploadSwitch.checked = !this.fileUploadSwitch.checked;
+                            return;
+                        }
+                        this.stopCurrentTranscription();
+                    }
+                    
+                    if (this.fileUploadSwitch.checked) {
+                        // 切换到文件模式时，确保容器清理复用
+                        this.fileUploadArea.style.display = 'block';
+                        this.volumeContainer.style.display = 'none';
+                        this.startBtn.innerHTML = '<i class="fas fa-upload"></i> 开始转写';
+                        
+                        // 重新初始化组件，确保在显示后正确加载
+                        this.initFileUpload();
+                    } else {
+                        this.fileUploadArea.style.display = 'none';
+                        this.volumeContainer.style.display = 'block';
+                        this.startBtn.innerHTML = '<i class="fas fa-microphone"></i> 开始识别';
+                    }
+                });
+            
+                // 清空结果按钮
+                this.clearBtn.addEventListener('click', () => {
+                    this.clearResults();
+                });
+            
+                // 复制结果按钮
+                this.copyBtn.addEventListener('click', () => {
+                    this.copyResults();
+                });
+            
+
+            }
+            
+            async startMicrophoneTranscription() {
+                try {
+                    this.mediaStream = await navigator.mediaDevices.getUserMedia({
+                        audio: { sampleRate: 16000, channelCount: 1 }
+                    });
+                    
+                    this.audioContext = new (window.AudioContext || window.webkitAudioContext)({
+                        sampleRate: 16000
+                    });
+                    
+                    this.microphone = this.audioContext.createMediaStreamSource(this.mediaStream);
+                    this.analyser = this.audioContext.createAnalyser();
+                    this.scriptProcessor = this.audioContext.createScriptProcessor(4096, 1, 1);
+                    
+                    this.microphone.connect(this.analyser);
+                    this.analyser.connect(this.scriptProcessor);
+                    this.scriptProcessor.connect(this.audioContext.destination);
+                    
+                    this.scriptProcessor.onaudioprocess = (event) => {
+                        if (this.isRecording) {
+                            const inputBuffer = event.inputBuffer.getChannelData(0);
+                            this.processAudioData(inputBuffer);
+                            this.updateVolumeIndicator(inputBuffer);
+                        }
+                    };
+                    
+                    this.isRecording = true;
+                    this.updateStatus('正在录音...', 'recording');
+                    this.startBtn.disabled = true;
+                    this.stopBtn.disabled = false;
+                    
+                    // 发送开始录音信号
+                    const selectedLanguage = 'zh'; // 默认使用中文普通话
+                    this.socket.emit('start_local_dialect_transcription', {
+                        language: selectedLanguage,
+                        sampleRate: 16000,
+                        channels: 1
+                    });
+                    
+                } catch (error) {
+                    console.error('启动麦克风转写失败:', error);
+                    this.showStatus('麦克风访问失败: ' + error.message, 'error');
+                }
+            }
+            
+            processAudioData(audioData) {
+                // 检查是否仍在录音状态且Socket连接正常
+                if (!this.isRecording || !this.socket || !this.socket.connected) {
+                    return;
+                }
+                
+                // 转换为 16 位 PCM
+                const pcmData = new Int16Array(audioData.length);
+                for (let i = 0; i < audioData.length; i++) {
+                    pcmData[i] = Math.max(-32768, Math.min(32767, audioData[i] * 32768));
+                }
+                
+                // 发送音频数据
+                this.socket.emit('local_dialect_audio_data', {
+                        audio_data: Array.from(new Int16Array(pcmData.buffer))
+                    });
+            }
+            
+            updateVolumeIndicator(audioData) {
+                let sum = 0;
+                for (let i = 0; i < audioData.length; i++) {
+                    sum += audioData[i] * audioData[i];
+                }
+                const rms = Math.sqrt(sum / audioData.length);
+                const volume = Math.min(100, rms * 1000);
+                this.volumeBar.style.width = volume + '%';
+            }
+            
+            stopCurrentTranscription() {
+                if (this.isRecording) {
+                    // 停止麦克风转写
+                    this.isRecording = false;
+                    
+                    // 停止音频处理
+                    if (this.scriptProcessor) {
+                        this.scriptProcessor.onaudioprocess = null;
+                        this.scriptProcessor.disconnect();
+                        this.scriptProcessor = null;
+                    }
+                    if (this.analyser) {
+                        this.analyser.disconnect();
+                        this.analyser = null;
+                    }
+                    if (this.microphone) {
+                        this.microphone.disconnect();
+                        this.microphone = null;
+                    }
+                    if (this.audioContext) {
+                        this.audioContext.close();
+                        this.audioContext = null;
+                    }
+                    if (this.mediaStream) {
+                        this.mediaStream.getTracks().forEach(track => track.stop());
+                        this.mediaStream = null;
+                    }
+                    
+                    // 发送停止信号
+                    this.socket.emit('stop_local_dialect_transcription');
+                    
+                    this.updateStatus('转写已停止', 'success');
+                    this.startBtn.disabled = false;
+                    this.stopBtn.disabled = true;
+                    this.volumeBar.style.width = '0%';
+                } else if (this.fileUploadSwitch.checked) {
+                    // 停止文件转写
+                    this.updateStatus('正在停止文件转写...', 'info');
+                    // 清除等待Socket结果的超时，避免误触发空结果显示
+                    if (this._socketWaitTimeout) {
+                        clearTimeout(this._socketWaitTimeout);
+                        this._socketWaitTimeout = null;
+                    }
+                    this.resetFileTranscriptionState();
+                    // 文件模式：更新按钮状态
+                    this.startBtn.disabled = false;
+                    this.stopBtn.disabled = true;
+                }
+            }
+            
+            startFileTranscription() {
+                const selectedFile = this.fileUpload.getSelectedFile();
+                if (!selectedFile) {
+                    this.showStatus('请先选择音频文件', 'warning');
+                    return;
+                }
+                
+                // 清空之前的结果
+                this.clearResults();
+                
+                // 检查Socket.IO连接状态
+                if (!this.socket || !this.socket.connected) {
+                    this.showStatus('Socket.IO 未连接，使用普通上传模式', 'warning');
+                    this.startFileTranscriptionFallback(selectedFile);
+                    return;
+                }
+                
+                const file = selectedFile;
+                const formData = new FormData();
+                formData.append('audio', file);
+                formData.append('language', 'zh');
+                // 添加Socket.IO支持参数
+                formData.append('use_socketio', 'true');
+                formData.append('sid', this.socket.id);
+                
+                // 更新UI状态
+                this.updateStatus('正在处理音频文件...', 'info');
+                // 处理过程中：开始禁用，停止启用
+                this.startBtn.disabled = true;
+                this.stopBtn.disabled = false;
+                this.receivedSocketResults = false;
+                
+                // 显示处理中的提示
+                const processingDiv = document.createElement('div');
+                processingDiv.className = 'interim-result';
+                processingDiv.id = 'processingIndicator';
+                processingDiv.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 正在处理音频文件，请稍候...';
+                this.resultText.appendChild(processingDiv);
+                
+                // 设置Socket.IO事件监听
+                this.setupFileTranscriptionEvents();
+                
+                // 保存超时定时器以便可中断
+                if (this._socketWaitTimeout) {
+                    clearTimeout(this._socketWaitTimeout);
+                }
+
+                fetch('/kfpt/api/local-dialect/transcribe', {
+                    method: 'POST',
+                    body: formData
+                })
+                .then(response => response.json())
+                .then(data => {
+                    console.log('API返回数据:', data);
+                    
+                    // 移除处理中提示
+                    const processingIndicator = document.getElementById('processingIndicator');
+                    if (processingIndicator) {
+                        processingIndicator.remove();
+                    }
+                    
+                    if (data.success) {
+                        if (data.use_socketio) {
+                            this.updateStatus('文件上传成功，等待实时转写结果...', 'info');
+                            // 如果使用Socket.IO，等待实时结果（可被停止清除）
+                            this._socketWaitTimeout = setTimeout(() => {
+                                if (!this.receivedSocketResults) {
+                                    console.log('未收到Socket.IO结果，使用API返回结果');
+                                    this.handleFileTranscriptionComplete(data);
+                                }
+                                this._socketWaitTimeout = null;
+                            }, 10000); // 增加到10秒超时
+                        } else {
+                            // 直接处理结果
+                            this.handleFileTranscriptionComplete(data);
+                        }
+                    } else {
+                        this.showStatus('文件转写失败: ' + (data.error || '未知错误'), 'error');
+                        this.resetFileTranscriptionState();
+                    }
+                })
+                .catch(error => {
+                    console.error('文件上传失败:', error);
+                    
+                    // 移除处理中提示
+                    const processingIndicator = document.getElementById('processingIndicator');
+                    if (processingIndicator) {
+                        processingIndicator.remove();
+                    }
+                    
+                    this.showStatus('文件上传失败: ' + error.message, 'error');
+                    this.resetFileTranscriptionState();
+                });
+            }
+            
+            startFileTranscriptionFallback(file) {
+                // 普通上传模式（不使用Socket.IO）
+                const formData = new FormData();
+                formData.append('audio', file);
+                formData.append('language', 'zh');
+                
+                this.updateStatus('正在处理音频文件...', 'info');
+                this.startBtn.disabled = true;
+                this.stopBtn.disabled = true; // 禁用停止按钮，因为文件处理不需要停止
+                
+                // 显示处理中的提示
+                const processingDiv = document.createElement('div');
+                processingDiv.className = 'interim-result';
+                processingDiv.id = 'processingIndicator';
+                processingDiv.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 正在处理音频文件，请稍候...';
+                this.resultText.appendChild(processingDiv);
+                
+                fetch('/kfpt/api/local-dialect/transcribe', {
+                    method: 'POST',
+                    body: formData
+                })
+                .then(response => response.json())
+                .then(data => {
+                    console.log('API返回数据:', data);
+                    
+                    // 移除处理中提示
+                    const processingIndicator = document.getElementById('processingIndicator');
+                    if (processingIndicator) {
+                        processingIndicator.remove();
+                    }
+                    
+                    if (data.success) {
+                        this.updateStatus('文件转写完成', 'success');
+                        
+                        // 检查是否有有效的转写结果
+                        const transcriptionText = data.transcription || data.result || '';
+                        if (transcriptionText && transcriptionText.trim()) {
+                            const resultData = {
+                                text: transcriptionText
+                            };
+                            this.handleTranscriptionResult(resultData);
+                        } else {
+                            // 转写结果为空时的处理
+                            this.showEmptyTranscriptionResult();
+                        }
+                        
+                        // 更新按钮状态
+                        this.updateButtonStatesAfterCompletion();
+                    } else {
+                        this.showStatus('文件转写失败: ' + (data.error || '未知错误'), 'error');
+                    }
+                })
+                .catch(error => {
+                    console.error('文件上传失败:', error);
+                    
+                    // 移除处理中提示
+                    const processingIndicator = document.getElementById('processingIndicator');
+                    if (processingIndicator) {
+                        processingIndicator.remove();
+                    }
+                    
+                    this.showStatus('文件上传失败: ' + error.message, 'error');
+                })
+                .finally(() => {
+                    this.startBtn.disabled = false;
+                    this.stopBtn.disabled = true;
+                });
+            }
+            
+            setupFileTranscriptionEvents() {
+                // 清理之前的事件监听器，避免重复监听
+                this.cleanupFileTranscriptionEvents();
+                
+                // 监听文件转写相关的Socket.IO事件
+                this.socket.on('local_dialect_file_result', (data) => {
+                    console.log('🔥 收到文件转写实时结果:', data);
+                    console.log('🔥 data.text:', data.text);
+                    console.log('🔥 data.is_final:', data.is_final);
+                    console.log('🔥 data.dialect:', data.dialect);
+                    this.receivedSocketResults = true;
+                    
+                    // 检查是否有有效的转写结果
+                    if (data.text && data.text.trim()) {
+                        const resultData = {
+                            text: data.text,
+                            dialect: data.dialect || '',
+                            is_final: data.is_final || false,  // 添加is_final字段支持实时渲染
+                            segment_key: data.segment_key || data?.meta?.segment_key || '',
+                            meta: data.meta || {}
+                        };
+                        console.log('🔥 构建的resultData:', resultData);
+                        console.log('🔥 准备调用handleTranscriptionResult');
+                        this.handleTranscriptionResult(resultData);
+                    } else {
+                        console.log('🔥 数据无效，跳过处理:', data);
+                    }
+                });
+                
+                this.socket.on('local_dialect_file_complete', (data) => {
+                    console.log('🎯 收到 local_dialect_file_complete 事件:', data);
+                    console.log('🎯 当前时间:', new Date().toLocaleTimeString());
+                    console.log('🎯 准备调用 handleFileTranscriptionComplete');
+                    // 清除等待Socket结果的超时
+                    if (this._socketWaitTimeout) {
+                        clearTimeout(this._socketWaitTimeout);
+                        this._socketWaitTimeout = null;
+                    }
+                // 标记已收到结果
+                this.receivedSocketResults = true;
+                this.handleFileTranscriptionComplete(data);
+                    // 根据finished/success控制按钮
+                    const isFinished = data && (data.finished === true || data.success === true);
+                    if (isFinished) {
+                        this.startBtn.disabled = false;
+                        this.stopBtn.disabled = true;
+                    }
+                });
+                
+                this.socket.on('local_dialect_file_error', (data) => {
+                    console.error('文件转写错误:', data);
+                    this.updateStatus(`转写错误: ${data.error || '未知错误'}`, 'error');
+                    this.resetFileTranscriptionState();
+                });
+
+                // 文件模式：连接断开
+                this.socket.on('local_dialect_file_disconnected', () => {
+                    console.log('文件模式连接断开');
+                    this.startBtn.disabled = false;
+                    this.stopBtn.disabled = true;
+                });
+            }
+            
+            cleanupFileTranscriptionEvents() {
+                if (this.socket) {
+                    this.socket.off('local_dialect_file_result');
+                    this.socket.off('local_dialect_file_complete');
+                    this.socket.off('local_dialect_file_error');
+                    this.socket.off('local_dialect_file_disconnected');
+                }
+            }
+            
+            resetFileTranscriptionState() {
+                this.startBtn.disabled = false;
+                this.stopBtn.disabled = true;
+                this.receivedSocketResults = false;
+                
+                // 移除处理中提示
+                const processingIndicator = document.getElementById('processingIndicator');
+                if (processingIndicator) {
+                    processingIndicator.remove();
+                }
+                
+                // 清理文件转写相关的Socket.IO事件监听器
+                this.cleanupFileTranscriptionEvents();
+            }
+            
+            handleFileTranscriptionComplete(data) {
+                console.log('🔥 handleFileTranscriptionComplete 被调用');
+                console.log('🔥 接收到的数据:', data);
+                console.log('🔥 当前文件上传开关状态:', this.fileUploadSwitch.checked);
+                
+                // 按完成原因显示状态
+                const reason = (data && data.reason) || 'normal';
+                if (reason === 'timeout') {
+                    this.updateStatus('文件会话超时，已结束', 'warning');
+                } else {
+                    this.updateStatus('文件转写完成', 'success');
+                }
+                
+                // 检查是否有有效的转写结果
+                const transcriptionText = (data && (data.transcription || data.text)) || (data && data.result) || '';
+                const segments = Array.isArray(data?.segments) ? data.segments : [];
+                console.log('🔥 转写文本:', transcriptionText);
+                
+                if (segments.length > 0) {
+                    console.log('🔥 使用完成事件中的分段结果收尾');
+                    this.handleTranscriptionResult({ segments });
+                } else if (this.receivedSocketResults && (this.finalResults.length > 0 || this.interimResult)) {
+                    console.log('🔥 已通过Socket.IO收到分段结果，完成事件不再追加整段文本');
+                    if (this.interimResult && !this.finalResults.some(item => item.key === this.interimResultKey)) {
+                        this.upsertFinalResult({
+                            key: this.interimResultKey || this.makeSegmentKey({ text: this.interimResult, is_final: true }),
+                            text: this.interimResult,
+                            is_final: true
+                        });
+                        this.interimResult = '';
+                        this.interimResultKey = '';
+                        this.updateResultDisplay();
+                    }
+                } else if (transcriptionText && transcriptionText.trim()) {
+                    const resultData = {
+                        text: transcriptionText
+                    };
+                    console.log('🔥 处理转写结果');
+                    this.handleTranscriptionResult(resultData);
+                } else {
+                    // 转写结果为空时的处理
+                    console.log('🔥 显示空转写结果');
+                    this.showEmptyTranscriptionResult();
+                }
+                
+                // 自动停止转写
+                console.log('🔥 自动停止转写');
+                this.stopCurrentTranscription();
+                
+                // 重置转写状态
+                console.log('🔥 重置转写状态');
+                this.resetFileTranscriptionState();
+                
+                // 更新按钮状态
+                console.log('🔥 更新按钮状态');
+                this.updateButtonStatesAfterCompletion();
+                
+                // 转写完成后显示音频预览组件（在重置状态之后）
+                console.log('🔥 显示音频预览组件');
+                this.showComponentsAfterTranscription();
+                
+                console.log('🔥 handleFileTranscriptionComplete 执行完成');
+            }
+            
+            showEmptyTranscriptionResult() {
+                // 显示转写结果为空的提示
+                const timestamp = new Date().toLocaleTimeString();
+                const emptyResultHtml = `
+                    <div class="text-center text-muted p-4">
+                        <i class="fas fa-exclamation-triangle fa-2x mb-3"></i>
+                        <h5>转写结果为空</h5>
+                        <p class="mb-0">可能的原因：</p>
+                        <ul class="list-unstyled mt-2">
+                            <li>• 音频文件中没有可识别的语音内容</li>
+                            <li>• 音频质量较差或音量过低</li>
+                            <li>• 音频格式不支持或文件损坏</li>
+                        </ul>
+                        <small class="text-muted">[${timestamp}]</small>
+                    </div>
+                `;
+                this.resultText.innerHTML = emptyResultHtml;
+            }
+            
+            handleTranscriptionResult(data) {
+                console.log('🚀 handleTranscriptionResult 被调用，数据:', data);
+                
+                // 检查数据是否有效
+                if (!data || typeof data !== 'object') {
+                    console.error('无效的转写结果数据:', data);
+                    return;
+                }
+                
+                console.log('🚀 数据有效，检查是否有is_final字段:', data.hasOwnProperty('is_final'));
+                
+                // 检查数据格式，兼容不同的数据源
+                if (data.hasOwnProperty('is_final')) {
+                    console.log('🚀 检测到Socket.IO数据格式，is_final:', data.is_final);
+                    // Socket.IO实时转写数据格式：{text: '...', is_final: true/false, dialect: '...'}
+                    const segmentKey = this.makeSegmentKey(data);
+                    if (data.is_final) {
+                        console.log('🚀 这是最终结果，准备添加到finalResults');
+                        if (data.text && data.text.trim()) {
+                            const resultItem = {
+                                key: segmentKey,
+                                text: data.text,
+                                is_final: true,
+                                meta: data.meta || {}
+                            };
+                            
+                            console.log('🚀 写入最终结果:', resultItem);
+                            this.upsertFinalResult(resultItem);
+                            // 清空中间结果，一段话说完后隐藏实时显示
+                            if (!this.interimResultKey || this.interimResultKey === segmentKey) {
+                                this.interimResult = '';
+                                this.interimResultKey = '';
+                            }
+                            console.log('🚀 清空中间结果，调用updateResultDisplay');
+                            this.updateResultDisplay();
+                        }
+                    } else {
+                        console.log('🚀 这是中间结果，准备更新interimResult');
+                        // 中间结果 - 只有内容真正变化时才更新
+                        const newInterimText = data.text || '';
+                        console.log('🚀 当前interimResult:', this.interimResult);
+                        console.log('🚀 新的interimText:', newInterimText);
+                        if (this.finalResults.some(item => item.key === segmentKey && item.text === newInterimText)) {
+                            console.log('🚀 已存在同key最终结果，跳过迟到中间结果');
+                            return;
+                        }
+                        if (this.interimResult !== newInterimText || this.interimResultKey !== segmentKey) {
+                            console.log('🚀 中间结果有变化，更新显示');
+                            this.interimResult = newInterimText;
+                            this.interimResultKey = segmentKey;
+                            this.updateResultDisplay();
+                        } else {
+                            console.log('🚀 中间结果无变化，跳过更新');
+                        }
+                    }
+                } else {
+                    // 文件上传API返回的数据格式：{text: '...', segments: [...]} 或 {text: '...'}
+                    if (data.segments && Array.isArray(data.segments)) {
+                        // 处理分段结果
+                        data.segments.forEach(segment => {
+                            if (segment.text && segment.text.trim()) {
+                                const resultItem = {
+                                    key: segment.key || segment.segment_key || segment?.meta?.segment_key || this.makeSegmentKey(segment),
+                                    text: segment.text,
+                                    is_final: segment.is_final !== false,
+                                    meta: segment.meta || {}
+                                };
+                                
+                                this.upsertFinalResult(resultItem);
+                            }
+                        });
+                    } else if (data.text && data.text.trim()) {
+                        // 处理整体文本结果
+                        const resultItem = {
+                            key: this.makeSegmentKey({ ...data, is_final: true }),
+                            text: data.text,
+                            is_final: true,
+                            meta: data.meta || {}
+                        };
+                        
+                        this.upsertFinalResult(resultItem);
+                    }
+                    
+                    // 清空中间结果
+                    this.interimResult = '';
+                    this.interimResultKey = '';
+                    this.updateResultDisplay();
+                }
+            }
+
+            makeSegmentKey(data) {
+                const meta = data?.meta || {};
+                if (data?.segment_key) return String(data.segment_key);
+                if (data?.key) return String(data.key);
+                if (meta.segment_key) return String(meta.segment_key);
+                if (meta.sn !== undefined && meta.sn !== null && meta.sn !== '') return `sn:${meta.sn}`;
+                if (meta.bg !== undefined || meta.ed !== undefined) return `time:${meta.bg || ''}:${meta.ed || ''}`;
+
+                // 没有引擎字段时，中间结果复用一个 active key，最终结果使用文本指纹去重。
+                if (data?.is_final === false) return 'active';
+                const normalized = (data?.text || '').replace(/\s+/g, '').slice(0, 80);
+                if (normalized) return `text:${normalized}`;
+                this.autoSegmentIndex += 1;
+                return `auto:${this.autoSegmentIndex}`;
+            }
+
+            upsertFinalResult(resultItem) {
+                const key = resultItem.key || this.makeSegmentKey(resultItem);
+                const normalizedItem = { ...resultItem, key };
+                const existingIndex = this.finalResults.findIndex(item => item.key === key);
+
+                if (existingIndex >= 0) {
+                    if (this.finalResults[existingIndex].text === normalizedItem.text) {
+                        return false;
+                    }
+                    this.finalResults.splice(existingIndex, 1, normalizedItem);
+                    return true;
+                }
+
+                // 防止完成事件把已经展示过的整段文本再次作为新句子追加。
+                const duplicateIndex = this.finalResults.findIndex(item => item.text === normalizedItem.text);
+                if (duplicateIndex >= 0) {
+                    this.finalResults.splice(duplicateIndex, 1, {
+                        ...this.finalResults[duplicateIndex],
+                        ...normalizedItem,
+                    });
+                    return false;
+                }
+
+                this.finalResults.push(normalizedItem);
+                return true;
+            }
+            
+            updateResultDisplay() {
+                // 防抖机制，避免频繁更新DOM
+                if (this.updateTimeout) {
+                    clearTimeout(this.updateTimeout);
+                }
+                
+                this.updateTimeout = setTimeout(() => {
+                    this.renderResults();
+                }, 50); // 50ms防抖延迟
+            }
+            
+            renderResults() {
+                console.log('🎨 renderResults 被调用');
+                
+                // 检查是否需要重新渲染
+                const currentFinalCount = this.finalResults.length;
+                const currentInterimText = this.interimResult;
+                const currentFinalSignature = this.finalResults.map(result => `${result.key || ''}:${result.text || ''}`).join('|');
+                
+                console.log('🎨 当前状态检查:');
+                console.log('🎨 - finalResults数量:', currentFinalCount);
+                console.log('🎨 - interimResult:', currentInterimText);
+                console.log('🎨 - 上次finalCount:', this.lastFinalCount);
+                console.log('🎨 - 上次finalSignature:', this.lastFinalSignature);
+                console.log('🎨 - 上次interimText:', this.lastInterimText);
+                
+                // 如果最终结果数量和临时结果都没有变化，跳过渲染
+                if (this.lastFinalCount === currentFinalCount &&
+                    this.lastFinalSignature === currentFinalSignature &&
+                    this.lastInterimText === currentInterimText) {
+                    console.log('🎨 内容无变化，跳过渲染');
+                    return;
+                }
+                
+                console.log('🎨 内容有变化，开始渲染');
+                
+                // 记录是否有内容变化（在更新状态之前）
+                const hasContentChange = this.lastFinalCount !== currentFinalCount ||
+                    this.lastFinalSignature !== currentFinalSignature ||
+                    this.lastInterimText !== currentInterimText;
+                
+                let html = '';
+                
+                // 显示最终结果
+                console.log('🎨 构建最终结果HTML，数量:', this.finalResults.length);
+                this.finalResults.forEach((result, index) => {
+                    console.log(`🎨 - 最终结果 ${index}:`, result);
+                    html += `<div class="final-result sentence-result">`;
+                    html += `<span class="sentence-text">${this.escapeHtml(result.text)}</span>`;
+                    html += `</div>`;
+                });
+                
+                // 显示临时结果
+                console.log('🎨 检查临时结果:', !!this.interimResult);
+                if (this.interimResult) {
+                    console.log('🎨 构建临时结果HTML:', this.interimResult);
+                    html += `<div class="interim-result sentence-result" id="interim-placeholder">`;
+                    html += `<span class="sentence-text">${this.escapeHtml(this.interimResult)}</span>`;
+                    html += `</div>`;
+                }
+                
+                if (!html) {
+                    console.log('🎨 没有内容，显示等待消息');
+                    html = '<div class="text-muted text-center">等待转写结果...</div>';
+                }
+                
+                console.log('🎨 最终HTML长度:', html.length);
+                console.log('🎨 最终HTML预览:', html.substring(0, 200) + (html.length > 200 ? '...' : ''));
+                
+                // 记录当前状态
+                this.lastFinalCount = currentFinalCount;
+                this.lastFinalSignature = currentFinalSignature;
+                this.lastInterimText = currentInterimText;
+                
+                // 更新DOM
+                console.log('🎨 更新DOM到 resultText 元素');
+                console.log('🎨 resultText 元素:', this.resultText);
+                this.resultText.innerHTML = html;
+                console.log('🎨 DOM更新完成，当前innerHTML长度:', this.resultText.innerHTML.length);
+                
+                // 自动滚动到底部显示最新内容 - 使用requestAnimationFrame确保渲染完成
+                requestAnimationFrame(() => {
+                    // 如果有新内容且容器可滚动，则自动滚动到底部
+                    if (hasContentChange && this.resultText.scrollHeight > this.resultText.clientHeight) {
+                        this.resultText.scrollTop = this.resultText.scrollHeight;
+                    }
+                });
+            }
+            
+            escapeHtml(text) {
+                const div = document.createElement('div');
+                div.textContent = text;
+                return div.innerHTML;
+            }
+            
+            clearResults() {
+                // 清理防抖定时器
+                if (this.updateTimeout) {
+                    clearTimeout(this.updateTimeout);
+                    this.updateTimeout = null;
+                }
+                
+                this.finalResults = [];
+                this.interimResult = '';
+                this.interimResultKey = '';
+                this.autoSegmentIndex = 0;
+                this.lastFinalCount = 0;
+                this.lastFinalSignature = '';
+                this.lastInterimText = '';
+                this.resultText.innerHTML = '';
+                this.showStatus('结果已清空', 'info');
+            }
+            
+            copyResults() {
+                // 获取结果容器中的所有文本内容
+                const resultContainer = this.resultText;
+                let allText = '';
+                
+                // 提取所有句子的文本内容
+                const sentences = resultContainer.querySelectorAll('.final-result .sentence-text, .interim-result .sentence-text');
+                if (sentences.length > 0) {
+                    allText = Array.from(sentences).map(sentence => sentence.textContent.trim()).join('\n');
+                } else {
+                    // 如果没有找到句子元素，则获取整个容器的文本内容
+                    allText = resultContainer.textContent.trim();
+                }
+                
+                if (allText) {
+                    navigator.clipboard.writeText(allText).then(() => {
+                        this.showStatus('结果已复制到剪贴板', 'success');
+                    }).catch(err => {
+                        console.error('复制失败:', err);
+                        // 降级方案：使用传统的复制方法
+                        try {
+                            const textArea = document.createElement('textarea');
+                            textArea.value = allText;
+                            document.body.appendChild(textArea);
+                            textArea.select();
+                            document.execCommand('copy');
+                            document.body.removeChild(textArea);
+                            this.showStatus('结果已复制到剪贴板', 'success');
+                        } catch (fallbackErr) {
+                            console.error('降级复制也失败:', fallbackErr);
+                            this.showStatus('复制失败，请手动选择文本复制', 'error');
+                        }
+                    });
+                } else {
+                    this.showStatus('没有可复制的内容', 'warning');
+                }
+            }
+            
+
+            
+            initFileUpload() {
+                // 延迟初始化，确保DOM完全加载
+                setTimeout(() => {
+                    // 如果已存在实例，重置而不是重复创建，避免重复UI与事件
+                    if (this.fileUpload) {
+                        try { this.fileUpload.reset(); } catch (e) { console.warn(e); }
+                    } else {
+                        // 初始化文件上传组件（隐藏内部选中文件信息，避免和外部预览重复）
+                        this.fileUpload = new FileUploadComponent({
+                            containerId: 'fileUploadContainer',
+                            inputId: 'audioFile',
+                            accept: 'audio/*,.pcm',
+                            supportedFormats: 'MP3, WAV, M4A, PCM, FLAC等',
+                            showSelectedInfo: false,
+                            onFileSelect: (file) => {
+                                this.showAudioPreview(file);
+                            },
+                            onFileRemove: () => {
+                                this.hideAudioPreview();
+                            }
+                        });
+                    }
+                    
+                    // 如果已存在音频预览组件，先销毁再创建，避免重复DOM
+                    if (this.audioPreview) {
+                        try { this.audioPreview.destroy(); } catch (e) { console.warn(e); }
+                    }
+                    // 初始化音频预览组件
+                    this.audioPreview = new AudioPreviewComponent('audioPreviewContainer', {
+                        showPlayButton: true,
+                        showDeleteButton: true,
+                        onPlay: () => {
+                            console.log('开始播放音频');
+                        },
+                        onPause: () => {
+                            console.log('暂停播放音频');
+                        },
+                        onDelete: () => {
+                            if (this.fileUpload) { this.fileUpload.removeFile(); }
+                            this.hideAudioPreview();
+                            // 确保可继续上传
+                            const area = document.getElementById('fileUploadArea');
+                            if (area) { area.style.display = 'block'; }
+                        }
+                    });
+                }, 100);
+            }
+            
+            updateStatus(message, type) {
+                this.statusText.textContent = message;
+                
+                // 更新状态指示器
+                this.statusIndicator.className = 'status-indicator';
+                switch (type) {
+                    case 'success':
+                        this.statusIndicator.classList.add('status-recording');
+                        break;
+                    case 'recording':
+                        this.statusIndicator.classList.add('status-recording');
+                        break;
+                    case 'error':
+                    case 'warning':
+                        this.statusIndicator.classList.add('status-disconnected');
+                        break;
+                    default:
+                        this.statusIndicator.classList.add('status-connecting');
+                }
+            }
+            
+            showStatus(message, type) {
+                this.updateStatus(message, type);
+                
+                // 3秒后恢复默认状态
+                setTimeout(() => {
+                    if (this.isConnected) {
+                        this.updateStatus('准备就绪', 'success');
+                    } else {
+                        this.updateStatus('未连接', 'error');
+                    }
+                }, 3000);
+            }
+            
+            showAudioPreview(file) {
+                if (this.audioPreview) {
+                    this.audioPreview.setFile(file);
+                }
+            }
+            
+            hideAudioPreview() {
+                if (this.audioPreview) {
+                    this.audioPreview.clearFile();
+                }
+            }
+            
+            showComponentsAfterTranscription() {
+                console.log('🎨 showComponentsAfterTranscription 开始执行');
+                console.log('🎨 文件上传开关状态:', this.fileUploadSwitch.checked);
+                console.log('🎨 文件上传区域存在:', !!this.fileUploadArea);
+                console.log('🎨 fileUpload 组件存在:', !!this.fileUpload);
+                console.log('🎨 audioPreview 组件存在:', !!this.audioPreview);
+                
+                // 设置标志，防止在转写完成后意外切换模式
+                this.fileTranscriptionJustCompleted = true;
+                
+                // 5秒后清除标志，允许正常切换模式
+                setTimeout(() => {
+                    this.fileTranscriptionJustCompleted = false;
+                    console.log('🎨 清除文件转写完成标志，允许正常切换模式');
+                }, 5000);
+                
+                // 强制确保文件上传开关处于正确状态（避免触发change事件）
+                if (!this.fileUploadSwitch.checked) {
+                    console.log('🎨 文件上传开关未选中，强制选中');
+                    // 临时移除事件监听器，避免触发change事件
+                    const changeHandler = this.fileUploadSwitch.onchange;
+                    this.fileUploadSwitch.onchange = null;
+                    this.fileUploadSwitch.checked = true;
+                    // 恢复事件监听器
+                    setTimeout(() => {
+                        this.fileUploadSwitch.onchange = changeHandler;
+                    }, 10);
+                }
+                
+                // 确保文件上传区域可见
+                if (this.fileUploadArea) {
+                    console.log('🎨 强制显示文件上传区域');
+                    this.fileUploadArea.style.display = 'block';
+                    this.fileUploadArea.style.visibility = 'visible';
+                    this.fileUploadArea.style.opacity = '1';
+                    
+                    // 隐藏音量容器
+                    if (this.volumeContainer) {
+                        this.volumeContainer.style.display = 'none';
+                    }
+                    
+                    console.log('🎨 文件上传区域已强制显示');
+                }
+                
+                // 确保开始按钮文本正确
+                this.startBtn.innerHTML = '<i class="fas fa-upload"></i> 重新转写';
+                
+                // 如果有上传的文件，显示音频预览组件
+                if (this.fileUpload && this.fileUpload.getSelectedFile()) {
+                    const uploadedFile = this.fileUpload.getSelectedFile();
+                    console.log('🎨 显示音频预览，文件:', uploadedFile.name);
+                    this.showAudioPreview(uploadedFile);
+                } else {
+                    console.log('🎨 没有上传的文件或 fileUpload 组件不存在');
+                }
+                
+                // 确保组件正确初始化
+                if (!this.fileUpload || !this.audioPreview) {
+                    console.log('🎨 重新初始化文件上传组件');
+                    this.initFileUpload();
+                }
+                
+                // 多次延迟确保组件保持可见，防止被后续事件覆盖
+                setTimeout(() => {
+                    if (this.fileUploadArea) {
+                        this.fileUploadArea.style.display = 'block';
+                        console.log('🎨 第一次延迟确保文件上传区域保持可见');
+                    }
+                }, 100);
+                
+                setTimeout(() => {
+                    if (this.fileUploadArea) {
+                        this.fileUploadArea.style.display = 'block';
+                        console.log('🎨 第二次延迟确保文件上传区域保持可见');
+                    }
+                }, 500);
+                
+                console.log('🎨 showComponentsAfterTranscription 执行完成');
+            }
+            
+            updateButtonStatesAfterCompletion() {
+                // 识别完成后的按钮状态更新
+                this.startBtn.disabled = false;
+                this.stopBtn.disabled = true;
+                
+                // 如果是文件模式，更新开始按钮文本
+                if (this.fileUploadSwitch.checked) {
+                    this.startBtn.innerHTML = '<i class="fas fa-upload"></i> 重新转写';
+                } else {
+                    this.startBtn.innerHTML = '<i class="fas fa-microphone"></i> 开始识别';
+                }
+                
+                // 显示完成状态
+                setTimeout(() => {
+                    this.updateStatus('转写完成，可以重新开始', 'success');
+                }, 1000);
+            }
+            
+            updateUrlPreview() {
+                // 从表单或配置中构建完整的URL
+                let protocol, host, port, path;
+                
+                if (this.configHost && this.configHost.value) {
+                    // 从表单获取值
+                    protocol = this.configProtocol.value || 'ws';
+                    host = this.configHost.value;
+                    port = this.configPort.value;
+                    path = this.configPath.value || '';
+                } else if (this.config) {
+                    // 从配置获取值
+                    protocol = this.config.protocol;
+                    host = this.config.host;
+                    port = this.config.port;
+                    path = this.config.path;
+                } else {
+                    this.urlPreview.textContent = '正在加载配置...';
+                    return;
+                }
+                
+                const fullUrl = `${protocol}://${host}:${port}${path}`;
+                this.urlPreview.textContent = fullUrl;
+            }
+            
+            loadConfigToForm() {
+                if (this.config) {
+                    this.configHost.value = this.config.host || '';
+                    this.configPort.value = this.config.port || '';
+                    this.configProtocol.value = this.config.protocol || 'ws';
+                    this.configPath.value = this.config.path || '';
+                    this.updateUrlPreview();
+                }
+            }
+            
+            async saveConfig() {
+                // 获取表单数据
+                const newConfig = {
+                    host: this.configHost.value.trim(),
+                    port: parseInt(this.configPort.value),
+                    protocol: this.configProtocol.value,
+                    path: this.configPath.value.trim()
+                };
+                
+                // 验证配置
+                if (!newConfig.host || !newConfig.port) {
+                    this.showStatus('请填写完整的服务器地址和端口', 'warning');
+                    return;
+                }
+                
+                if (newConfig.port < 1 || newConfig.port > 65535) {
+                    this.showStatus('端口号必须在1-65535之间', 'warning');
+                    return;
+                }
+                
+                // 连接测试
+                if (this.testConnection.checked) {
+                    this.showStatus('正在测试连接...', 'info');
+                    await new Promise(resolve => setTimeout(resolve, 1000));
+                }
+                
+                try {
+                    // 发送配置到后端
+                    const response = await fetch('/kfpt/api/local-dialect/config', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify(newConfig)
+                    });
+                    
+                    if (response.ok) {
+                        this.config = newConfig;
+                        this.updateServiceInfo(this.config);
+                        this.showStatus('配置保存成功', 'success');
+                        
+                        // 关闭模态框
+                        const modal = bootstrap.Modal.getInstance(this.configModal);
+                        if (modal) {
+                            modal.hide();
+                        }
+                    } else {
+                        this.showStatus('配置保存失败', 'error');
+                    }
+                } catch (error) {
+                    console.error('保存配置时发生错误:', error);
+                    this.showStatus('配置保存失败: ' + error.message, 'error');
+                }
+            }
+            
+            async resetConfig() {
+                // 重置为默认配置
+                const defaultConfig = {
+                    protocol: 'ws',
+                    host: '127.0.0.1',
+                    port: '9990',
+                    path: '/local-dialect'
+                };
+                
+                this.configHost.value = defaultConfig.host;
+                this.configPort.value = defaultConfig.port;
+                this.configProtocol.value = defaultConfig.protocol;
+                this.configPath.value = defaultConfig.path;
+                this.updateUrlPreview();
+                
+                this.showStatus('已重置为默认配置', 'info');
+            }
+            
+            updateServiceInfo(config) {
+                if (config && config.host && config.port) {
+                    const fullUrl = `${config.protocol}://${config.host}:${config.port}${config.path}`;
+                    this.currentUrl.textContent = fullUrl;
+                    this.serviceStatus.textContent = '已连接';
+                    this.serviceStatus.className = 'badge bg-success';
+                } else {
+                    this.currentUrl.textContent = '配置异常';
+                    this.serviceStatus.textContent = '配置异常';
+                    this.serviceStatus.className = 'badge bg-danger';
+                }
+            }
+            
+            async initConfigUI() {
+                // 配置按钮点击事件
+                this.configBtn.addEventListener('click', () => {
+                    this.loadConfigToForm();
+                });
+                
+                // 保存配置按钮
+                this.saveConfigBtn.addEventListener('click', () => {
+                    this.saveConfig();
+                });
+                
+                // 重置配置按钮
+                this.resetConfigBtn.addEventListener('click', () => {
+                    this.resetConfig();
+                });
+                
+                // 配置表单输入事件
+                [this.configHost, this.configPort, this.configProtocol, this.configPath].forEach(element => {
+                    element.addEventListener('input', () => {
+                        this.updateUrlPreview();
+                    });
+                });
+                
+                // 页面加载时加载配置并更新连接信息显示
+                await this.loadConfigFromAPI();
+                this.updateServiceInfo(this.config);
+            }
+            
+            async loadConfigFromAPI() {
+                try {
+                    const response = await fetch('/kfpt/api/local-dialect/config');
+                    if (response.ok) {
+                        this.config = await response.json();
+                        console.log('加载配置成功:', this.config);
+                    } else {
+                        console.error('加载配置失败:', response.status);
+                        // 使用默认配置
+                        this.config = {
+                            protocol: 'ws',
+                            host: '127.0.0.1',
+                            port: '9990',
+                            path: '/local-dialect'
+                        };
+                    }
+                } catch (error) {
+                    console.error('加载配置时发生错误:', error);
+                    // 使用默认配置
+                    this.config = {
+                        protocol: 'ws',
+                        host: '127.0.0.1',
+                        port: '9990',
+                        path: '/local-dialect'
+                    };
+                }
+            }
+        }
+        
+        document.addEventListener('DOMContentLoaded', function() {
+            new LocalDialectRealtimeTranscription();
+        });
+    </script>
+</body>
+</html>

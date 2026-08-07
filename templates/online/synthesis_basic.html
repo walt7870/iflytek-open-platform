@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>语音合成</title>
+    <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='favicon.ico') }}">
+    <link href="{{ url_for('static', filename='css/bootstrap.min.css') }}" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/font-awesome.min.css') }}">
+    <link href="{{ url_for('static', filename='css/select2.min.css') }}" rel="stylesheet" />
+    <style>
+        /* 继承统一颜色主题 */
+        :root {
+            --primary-color: #4f46e5;
+            --primary-light: #6366f1;
+            --primary-dark: #3730a3;
+            --secondary-color: #06b6d4;
+            --secondary-light: #0891b2;
+            --accent-color: #10b981;
+            --accent-light: #34d399;
+            --warning-color: #f59e0b;
+            --danger-color: #ef4444;
+            --success-color: #10b981;
+            --info-color: #3b82f6;
+            --light-bg: #f8fafc;
+            --card-bg: #ffffff;
+            --border-color: #e2e8f0;
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --text-muted: #94a3b8;
+        }
+        
+        body {
+            padding: 0;
+            background-color: var(--light-bg);
+            color: var(--text-primary);
+            overflow-x: hidden;
+        }
+
+        .container {
+            max-width: none;
+            padding: 12px 16px;
+        }
+
+        .card {
+            margin-bottom: 12px;
+            border: 1px solid var(--border-color);
+            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+            border-radius: 12px;
+            background-color: var(--card-bg);
+        }
+
+        .card-body {
+            padding: 14px 18px 16px;
+        }
+
+        #synthesisForm .mb-3 {
+            margin-bottom: 0.85rem !important;
+        }
+
+        #textToSynthesize {
+            min-height: 116px;
+        }
+        
+        .card-header {
+            background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%);
+            border-bottom: 1px solid var(--border-color);
+            border-radius: 12px 12px 0 0 !important;
+            color: white;
+        }
+        
+        .card-header h3 {
+            color: white !important;
+            font-weight: 600;
+        }
+
+        .loading {
+            display: none;
+            text-align: left;
+            padding: 0;
+        }
+
+        .spinner-border {
+            width: 3rem;
+            height: 3rem;
+            color: var(--primary-color);
+        }
+
+        .result-card {
+            display: none;
+        }
+
+        .advanced-options {
+            display: none;
+            margin-top: 8px;
+            padding: 12px;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            background-color: var(--light-bg);
+        }
+
+        .toggle-advanced {
+            cursor: pointer;
+            color: var(--primary-color);
+            text-decoration: underline;
+            transition: color 0.3s ease;
+            margin-bottom: 0;
+        }
+        
+        .toggle-advanced:hover {
+            color: var(--primary-dark);
+        }
+
+        #audioPlayer {
+            width: 100%;
+            margin-top: 10px;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%);
+            border-color: var(--primary-color);
+            transition: all 0.3s ease;
+        }
+        
+        .btn-primary:hover {
+            background: linear-gradient(135deg, var(--primary-dark) 0%, var(--primary-color) 100%);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3);
+        }
+        
+        .btn-success {
+            background: linear-gradient(135deg, var(--success-color) 0%, var(--accent-light) 100%);
+            border-color: var(--success-color);
+        }
+        
+        .form-control, .form-select {
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            transition: all 0.3s ease;
+        }
+        
+        .form-control:focus, .form-select:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 0.2rem rgba(79, 70, 229, 0.15);
+        }
+
+        .select2-container--default .select2-selection--single {
+            min-height: 38px;
+            border-color: var(--border-color);
+            border-radius: 8px;
+        }
+
+        .select2-container--default .select2-selection--single .select2-selection__rendered {
+            line-height: 36px;
+        }
+
+        .select2-container--default .select2-selection--single .select2-selection__arrow {
+            height: 36px;
+        }
+
+        @media (min-width: 768px) {
+            .synthesis-fields {
+                align-items: start;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header bg-primary text-white">
+                        <h3 class="mb-0">语音合成</h3>
+                    </div>
+                    <div class="card-body">
+                        <form id="synthesisForm">
+                            <div class="mb-3">
+                                <label for="textToSynthesize" class="form-label">文本内容</label>
+                                <textarea class="form-control" id="textToSynthesize" rows="3" placeholder="请输入要合成的文本内容"
+                                    required>你好，今天天气不错</textarea>
+                            </div>
+                            <div class="row mb-3 synthesis-fields">
+                                <div class="col-md-6">
+                                    <label for="languageSelect" class="form-label">语言</label>
+                                    <select class="form-select select2" id="languageSelect" required>
+                                        <option value="">加载中...</option>
+                                    </select>
+                                    <div class="form-text">支持输入关键词过滤语言</div>
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="speakerSelect" class="form-label">发音人</label>
+                                    <select class="form-select select2" id="speakerSelect" required>
+                                        <option value="">请先选择语言</option>
+                                    </select>
+                                    <div class="form-text">支持输入关键词过滤发音人</div>
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <p class="toggle-advanced" id="toggleAdvanced">
+                                    <i class="fas fa-cog"></i> 高级选项
+                                </p>
+                                <div class="advanced-options" id="advancedOptions">
+                                    <div class="row mb-3">
+                                        <div class="col-md-6">
+                                            <label for="speedRange" class="form-label">语速 <span
+                                                    id="speedValue">50</span></label>
+                                            <input type="range" class="form-range" id="speedRange" min="0" max="100"
+                                                value="50">
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label for="volumeRange" class="form-label">音量 <span
+                                                    id="volumeValue">50</span></label>
+                                            <input type="range" class="form-range" id="volumeRange" min="0" max="100"
+                                                value="50">
+                                        </div>
+                                    </div>
+                                    <div class="row mb-3">
+                                        <div class="col-md-6">
+                                            <label for="pitchRange" class="form-label">音调 <span
+                                                    id="pitchValue">50</span></label>
+                                            <input type="range" class="form-range" id="pitchRange" min="0" max="100"
+                                                value="50">
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label for="formatSelect" class="form-label">音频格式</label>
+                                            <select class="form-select" id="formatSelect">
+                                                <option value="wav">WAV</option>
+                                                <option value="pcm">PCM</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-center">
+                                <button type="button" class="btn btn-primary" id="synthesizeBtn" disabled>
+                                    <i class="fas fa-volume-up"></i> 合成语音
+                                </button>
+                                <!-- 加载中提示 -->
+                                <div class="loading ms-3" id="synthesisLoading">
+                                    <div class="spinner-border text-primary" role="status"
+                                        style="width: 1.5rem; height: 1.5rem;">
+                                        <span class="visually-hidden">加载中...</span>
+                                    </div>
+                                    <p class="mb-0">合成中，请稍候...</p>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- 加载中提示已移至按钮旁边 -->
+
+                <!-- 合成结果 -->
+                <div class="card result-card" id="synthesisResultCard">
+                    <div class="card-header bg-success text-white">
+                        <h5 class="mb-0">合成结果</h5>
+                    </div>
+                    <div class="card-body">
+                        <audio controls id="audioPlayer" class="mb-3"></audio>
+                        <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                            <button class="btn btn-outline-primary" id="downloadBtn">
+                                <i class="fas fa-download"></i> 下载音频
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/bootstrap.bundle.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/jquery-3.6.0.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/select2.min.js') }}"></script>
+    <script>
+        // 定义全局函数，以便在任何地方调用
+        function checkSynthesisForm() {
+            // 检查文本和发音人是否已选择，简化校验逻辑
+            const synthesizeBtn = document.getElementById('synthesizeBtn');
+            const textToSynthesize = document.getElementById('textToSynthesize');
+            const speakerSelect = document.getElementById('speakerSelect');
+            // 只要文本和发音人有值，就启用合成按钮
+            synthesizeBtn.disabled = !(textToSynthesize.value.trim() && speakerSelect.value);
+            console.log('检查表单状态:', {
+                text: textToSynthesize.value.trim(),
+                speaker: speakerSelect.value,
+                buttonDisabled: synthesizeBtn.disabled
+            });
+        }
+
+        document.addEventListener('DOMContentLoaded', function () {
+            function notifyFrameHeight() {
+                const childBottom = Array.from(document.body.children).reduce((maxBottom, child) => {
+                    const rect = child.getBoundingClientRect();
+                    return Math.max(maxBottom, rect.bottom + window.scrollY);
+                }, 0);
+                const height = childBottom > 0
+                    ? childBottom
+                    : Math.max(document.body.scrollHeight, document.body.offsetHeight);
+                try {
+                    window.parent.postMessage({ type: 'kfpt:resize-frame', height: height + 2 }, '*');
+                } catch (error) {
+                    // Parent may not be available when opened directly.
+                }
+            }
+
+            // 初始化Select2
+            $(document).ready(function () {
+                $('#languageSelect').select2({
+                    placeholder: '选择或搜索语言',
+                    allowClear: true,
+                    width: '100%',
+                    language: {
+                        noResults: function () {
+                            return "没有找到匹配的语言";
+                        },
+                        searching: function () {
+                            return "搜索中...";
+                        }
+                    }
+                }).on('select2:select', function () {
+                    setTimeout(checkSynthesisForm, 100);
+                }).on('select2:clear', function () {
+                    setTimeout(checkSynthesisForm, 100);
+                });
+
+                $('#speakerSelect').select2({
+                    placeholder: '选择或搜索发音人',
+                    allowClear: true,
+                    width: '100%',
+                    language: {
+                        noResults: function () {
+                            return "没有找到匹配的发音人";
+                        },
+                        searching: function () {
+                            return "搜索中...";
+                        }
+                    }
+                }).on('select2:select', function () {
+                    // 当选择发音人时，确保检查表单状态
+                    setTimeout(checkSynthesisForm, 100);
+                });
+
+                // 页面加载完成后检查表单状态
+                // 延迟一点执行，确保Select2已完全初始化
+                setTimeout(function () {
+                    checkSynthesisForm();
+                    notifyFrameHeight();
+                    console.log('页面加载完成，检查表单状态');
+                }, 500);
+            });
+
+            // 获取语音合成相关DOM元素
+            const textToSynthesize = document.getElementById('textToSynthesize');
+            const languageSelect = document.getElementById('languageSelect');
+            const speakerSelect = document.getElementById('speakerSelect');
+            const speedRange = document.getElementById('speedRange');
+            const speedValue = document.getElementById('speedValue');
+            const volumeRange = document.getElementById('volumeRange');
+            const volumeValue = document.getElementById('volumeValue');
+            const pitchRange = document.getElementById('pitchRange');
+            const pitchValue = document.getElementById('pitchValue');
+            const formatSelect = document.getElementById('formatSelect');
+            const synthesizeBtn = document.getElementById('synthesizeBtn');
+            const synthesisLoading = document.getElementById('synthesisLoading');
+            const synthesisResultCard = document.getElementById('synthesisResultCard');
+            const audioPlayer = document.getElementById('audioPlayer');
+            const downloadBtn = document.getElementById('downloadBtn');
+            const toggleAdvanced = document.getElementById('toggleAdvanced');
+            const advancedOptions = document.getElementById('advancedOptions');
+
+            // 音频URL
+            let audioUrl = null;
+
+            // 检查API凭证状态
+            fetch('/kfpt/api/config')
+                .then(response => response.json())
+                .then(data => {
+                    if (!data.synthesis.appid_configured || !data.synthesis.api_key_configured) {
+                        // 显示警告
+                        const warningDiv = document.createElement('div');
+                        warningDiv.className = 'alert alert-warning';
+                        warningDiv.innerHTML = '<i class="fas fa-exclamation-triangle"></i> 未检测到API凭证配置，请在.env文件中设置SYNTHESIS_APPID和SYNTHESIS_API_KEY';
+                        document.querySelector('.card-body').appendChild(warningDiv);
+                    }
+                })
+                .catch(error => console.error('获取配置失败:', error));
+
+            const TTS_SPEAKERS = {};
+            const GENDER_GROUPS = [
+                { key: 'female', label: '女声' },
+                { key: 'male', label: '男声' },
+                { key: 'child', label: '童声' },
+                { key: 'other', label: '其他' }
+            ];
+            let speakerRequestId = 0;
+
+            loadLanguages();
+
+            languageSelect.addEventListener('change', function () {
+                updateSpeakerOptions(languageSelect.value);
+            });
+
+            async function loadLanguages() {
+                languageSelect.innerHTML = '<option value="">加载中...</option>';
+                try {
+                    const response = await fetch('/kfpt/api/synthesis/languages');
+                    if (!response.ok) {
+                        throw new Error('语言列表加载失败');
+                    }
+                    const data = await response.json();
+                    renderLanguageOptions(data.languages || []);
+                    notifyFrameHeight();
+
+                    const defaultLanguage = (data.languages || []).some(item => item.code === 'zh-cn') ? 'zh-cn' : (data.languages || [])[0]?.code;
+                    if (defaultLanguage) {
+                        languageSelect.value = defaultLanguage;
+                        $(languageSelect).trigger('change.select2');
+                        await updateSpeakerOptions(defaultLanguage);
+                    }
+                } catch (error) {
+                    console.error('加载语言列表失败:', error);
+                    languageSelect.innerHTML = '<option value="">语言加载失败</option>';
+                    speakerSelect.innerHTML = '<option value="">请先选择语言</option>';
+                    checkSynthesisForm();
+                    notifyFrameHeight();
+                }
+            }
+
+            function renderLanguageOptions(languages) {
+                languageSelect.innerHTML = '';
+
+                const defaultOption = document.createElement('option');
+                defaultOption.value = '';
+                defaultOption.textContent = '请选择语言';
+                languageSelect.appendChild(defaultOption);
+
+                languages.forEach(language => {
+                    const option = document.createElement('option');
+                    option.value = language.code;
+                    option.textContent = language.speaker_count ? `${language.name} (${language.speaker_count})` : language.name;
+                    languageSelect.appendChild(option);
+                });
+
+                $(languageSelect).trigger('change.select2');
+            }
+
+            async function updateSpeakerOptions(selectedLanguage) {
+                const requestId = ++speakerRequestId;
+                speakerSelect.innerHTML = '';
+
+                const defaultOption = document.createElement('option');
+                defaultOption.value = '';
+                defaultOption.textContent = selectedLanguage ? '加载中...' : '请先选择语言';
+                speakerSelect.appendChild(defaultOption);
+                refreshSpeakerSelect2();
+                notifyFrameHeight();
+
+                if (!selectedLanguage) {
+                    checkSynthesisForm();
+                    return;
+                }
+
+                try {
+                    const response = await fetch(`/kfpt/api/synthesis/speakers?language=${encodeURIComponent(selectedLanguage)}`);
+                    if (!response.ok) {
+                        throw new Error('发音人列表加载失败');
+                    }
+                    const data = await response.json();
+                    if (requestId !== speakerRequestId) {
+                        return;
+                    }
+                    renderSpeakerOptions(data.speakers || []);
+                } catch (error) {
+                    if (requestId !== speakerRequestId) {
+                        return;
+                    }
+                    console.error('加载发音人列表失败:', error);
+                    speakerSelect.innerHTML = '<option value="">发音人加载失败</option>';
+                    refreshSpeakerSelect2();
+                    checkSynthesisForm();
+                    notifyFrameHeight();
+                }
+            }
+
+            function renderSpeakerOptions(speakers) {
+                speakerSelect.innerHTML = '';
+
+                const defaultOption = document.createElement('option');
+                defaultOption.value = '';
+                defaultOption.textContent = speakers.length ? '请选择发音人' : '该语言暂无发音人';
+                speakerSelect.appendChild(defaultOption);
+
+                Object.keys(TTS_SPEAKERS).forEach(key => delete TTS_SPEAKERS[key]);
+                const speakerGroups = speakers.reduce((groups, speaker) => {
+                    TTS_SPEAKERS[speaker.id] = speaker;
+                    const group = speaker.gender_group || 'other';
+                    if (!groups[group]) {
+                        groups[group] = [];
+                    }
+                    groups[group].push(speaker);
+                    return groups;
+                }, {});
+
+                GENDER_GROUPS.forEach(({ key, label }) => {
+                    const groupSpeakers = speakerGroups[key] || [];
+                    if (!groupSpeakers.length) {
+                        return;
+                    }
+
+                    const groupElement = document.createElement('optgroup');
+                    groupElement.label = `${label} (${groupSpeakers.length})`;
+
+                    groupSpeakers.forEach(speaker => {
+                        const option = document.createElement('option');
+                        option.value = speaker.id;
+                        option.textContent = formatSpeakerOption(speaker);
+                        groupElement.appendChild(option);
+                    });
+
+                    speakerSelect.appendChild(groupElement);
+                });
+
+                refreshSpeakerSelect2();
+
+                if (speakers.length) {
+                    const firstSpeaker = speakers[0];
+                    speakerSelect.value = firstSpeaker.id;
+                    $(speakerSelect).trigger('change');
+                }
+
+                setTimeout(checkSynthesisForm, 100);
+                setTimeout(notifyFrameHeight, 120);
+            }
+
+            function formatSpeakerOption(speaker) {
+                const parts = [speaker.name];
+                if (speaker.gender) {
+                    parts.push(`(${speaker.gender})`);
+                }
+                if (speaker.code) {
+                    parts.push(`[${speaker.code}]`);
+                }
+                if (speaker.style) {
+                    parts.push(`- ${speaker.style}`);
+                }
+                return parts.join(' ');
+            }
+
+            function refreshSpeakerSelect2() {
+                try {
+                    if ($(speakerSelect).hasClass('select2-hidden-accessible')) {
+                        $(speakerSelect).select2('destroy');
+                    }
+                } catch (e) {
+                    console.warn('销毁Select2时出错:', e);
+                }
+
+                $(speakerSelect).select2({
+                    placeholder: '选择或搜索发音人',
+                    allowClear: true,
+                    width: '100%',
+                    language: {
+                        noResults: function () {
+                            return '没有找到匹配的发音人';
+                        },
+                        searching: function () {
+                            return '搜索中...';
+                        }
+                    }
+                }).on('select2:select', function () {
+                    setTimeout(checkSynthesisForm, 100);
+                }).on('select2:clear', function () {
+                    setTimeout(checkSynthesisForm, 100);
+                });
+            }
+
+            // 使用全局定义的checkSynthesisForm函数
+
+            // 页面加载完成后检查表单状态
+            checkSynthesisForm();
+
+            // 监听语音合成表单变化
+            textToSynthesize.addEventListener('input', checkSynthesisForm);
+            languageSelect.addEventListener('change', checkSynthesisForm);
+            speakerSelect.addEventListener('change', checkSynthesisForm);
+
+            // 确保Select2组件的change事件也能触发checkSynthesisForm
+            $('#speakerSelect').on('select2:select', checkSynthesisForm);
+            $('#speakerSelect').on('select2:unselect', checkSynthesisForm);
+
+            // 高级选项切换
+            toggleAdvanced.addEventListener('click', function () {
+                if (advancedOptions.style.display === 'none' || advancedOptions.style.display === '') {
+                    advancedOptions.style.display = 'block';
+                    toggleAdvanced.innerHTML = '<i class="fas fa-times"></i> 隐藏高级选项';
+                } else {
+                    advancedOptions.style.display = 'none';
+                    toggleAdvanced.innerHTML = '<i class="fas fa-cog"></i> 高级选项';
+                }
+                setTimeout(notifyFrameHeight, 30);
+            });
+
+            // 滑块值显示
+            speedRange.addEventListener('input', function () {
+                speedValue.textContent = speedRange.value;
+            });
+
+            volumeRange.addEventListener('input', function () {
+                volumeValue.textContent = volumeRange.value;
+            });
+
+            pitchRange.addEventListener('input', function () {
+                pitchValue.textContent = pitchRange.value;
+            });
+
+            // 处理语音合成请求
+            synthesizeBtn.addEventListener('click', function () {
+                // 显示加载中
+                synthesisLoading.style.display = 'inline-block';
+                synthesisResultCard.style.display = 'none';
+
+                // 获取选中的发音人ID
+                const speakerId = speakerSelect.value;
+
+                if (!speakerId) {
+                    console.error('未选择发音人');
+                    synthesisLoading.style.display = 'none';
+
+                    // 显示错误提示
+                    const errorDiv = document.createElement('div');
+                    errorDiv.className = 'alert alert-danger';
+                    errorDiv.textContent = `合成失败: 请选择发音人`;
+
+                    // 清空结果卡片并显示错误
+                    const resultCardBody = document.querySelector('#synthesisResultCard .card-body');
+                    resultCardBody.innerHTML = '';
+                    resultCardBody.appendChild(errorDiv);
+                    synthesisResultCard.style.display = 'block';
+                    return;
+                }
+
+                // 通过speakerId获取对应的API代码
+                const speakerInfo = TTS_SPEAKERS[speakerId];
+                if (!speakerInfo) {
+                    console.error('未找到发音人信息:', speakerId);
+                    synthesisLoading.style.display = 'none';
+
+                    // 显示错误提示
+                    const errorDiv = document.createElement('div');
+                    errorDiv.className = 'alert alert-danger';
+                    errorDiv.textContent = `合成失败: 发音人信息错误`;
+
+                    // 清空结果卡片并显示错误
+                    const resultCardBody = document.querySelector('#synthesisResultCard .card-body');
+                    resultCardBody.innerHTML = '';
+                    resultCardBody.appendChild(errorDiv);
+                    synthesisResultCard.style.display = 'block';
+                    return;
+                }
+
+                // 创建请求数据
+                const requestData = {
+                    text: textToSynthesize.value.trim(),
+                    language: languageSelect.value,
+                    speaker: speakerInfo.code,  // 使用发音人的API代码
+                    speed: parseInt(speedRange.value),
+                    volume: parseInt(volumeRange.value),
+                    pitch: parseInt(pitchRange.value),
+                    format: formatSelect.value
+                    // 不在前端传递API凭证，让后端从环境变量中获取
+                };
+
+                console.log('发送合成请求:', requestData);
+
+                // 发送请求
+                fetch('/kfpt/api/synthesize', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        text: textToSynthesize.value,
+                        speaker: speakerInfo.code,  // 使用发音人的API代码而不是speakerSelect.value
+                        speed: speedRange.value,
+                        volume: volumeRange.value,
+                        pitch: pitchRange.value,
+                        format: formatSelect.value,
+                        appid: parent.document.getElementById('global_appid')?.value || undefined,
+                        api_key: parent.document.getElementById('global_api_key')?.value || undefined,
+                        api_secret: parent.document.getElementById('global_api_secret')?.value || undefined
+                    })
+                })
+                    .then(response => {
+                        if (!response.ok) {
+                            return response.json().then(data => {
+                                // 检查返回的数据结构
+                                if (data.error) {
+                                    // 如果error是对象（包含code等字段），转换为JSON字符串
+                                    if (typeof data.error === 'object') {
+                                        throw new Error(JSON.stringify(data.error));
+                                    } else {
+                                        // 如果error是字符串，直接使用
+                                        throw new Error(data.error);
+                                    }
+                                } else {
+                                    throw new Error('合成失败');
+                                }
+                            }).catch((parseError) => {
+                                // 如果响应不是JSON格式，抛出原始错误或通用错误
+                                throw parseError instanceof Error ? parseError : new Error('合成失败');
+                            });
+                        }
+                        return response.blob();
+                    })
+                    .then(blob => {
+                        // 隐藏加载中
+                        synthesisLoading.style.display = 'none';
+
+                        // 创建音频URL
+                        audioUrl = URL.createObjectURL(blob);
+
+                        // 设置音频播放器
+                        audioPlayer.src = audioUrl;
+
+                        // 显示结果
+                        synthesisResultCard.style.display = 'block';
+                        notifyFrameHeight();
+                    })
+                    .catch(error => {
+                        console.error('语音合成请求失败:', error);
+                        // 立即隐藏加载中状态，终止合成过程
+                        synthesisLoading.style.display = 'none';
+
+                        // 处理错误信息
+                        let errorMessage = 'Synthesis failed';
+                        let hasErrorCode = false;
+                        
+                        // 检查是否是JSON格式的错误信息（包含异常码）
+                        console.log('原始错误信息:', error.message);
+                        try {
+                            const errorData = JSON.parse(error.message);
+                            console.log('解析后的错误数据:', errorData);
+                            if (errorData.code) {
+                                // 如果有异常码，显示完整的错误信息包括code、message和sid
+                                let fullErrorMsg = `${errorData.message} (code: ${errorData.code})`;
+                                if (errorData.sid) {
+                                    fullErrorMsg += ` [sid: ${errorData.sid}]`;
+                                }
+                                errorMessage = fullErrorMsg;
+                                hasErrorCode = true;
+                                console.log('构建的完整错误信息:', errorMessage);
+                            }
+                        } catch (e) {
+                            // 如果不是JSON格式，使用原始错误信息
+                            console.log('JSON解析失败:', e);
+                            errorMessage = error.message || 'Synthesis failed';
+                        }
+
+                        // 显示错误提示
+                        const errorDiv = document.createElement('div');
+                        errorDiv.className = 'alert alert-danger';
+                        // 直接显示错误信息，不添加中文前缀
+                        errorDiv.textContent = errorMessage;
+
+                        // 清空结果卡片并显示错误
+                        const resultCardBody = document.querySelector('#synthesisResultCard .card-body');
+                        resultCardBody.innerHTML = '';
+                        resultCardBody.appendChild(errorDiv);
+                        synthesisResultCard.style.display = 'block';
+                        notifyFrameHeight();
+                        
+                        // 确保合成过程完全终止，不再进行后续处理
+                        return;
+                    });
+            });
+
+            // 下载音频
+            downloadBtn.addEventListener('click', function () {
+                if (audioUrl) {
+                    const a = document.createElement('a');
+                    a.href = audioUrl;
+                    a.download = `synthesis_${new Date().getTime()}.${formatSelect.value}`;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                }
+            });
+        });
+    </script>
+</body>
+
+</html>

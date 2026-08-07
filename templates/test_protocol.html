@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>协议选项测试</title>
+    <link href="{{ url_for('static', filename='css/bootstrap.min.css') }}" rel="stylesheet">
+</head>
+<body>
+    <div class="container mt-5">
+        <h2>协议选项测试</h2>
+        <div class="mb-3">
+            <label for="testProtocol" class="form-label">协议</label>
+            <select class="form-select" id="testProtocol">
+                <option value="ws">WebSocket (ws)</option>
+                <option value="wss">WebSocket Secure (wss)</option>
+            </select>
+        </div>
+        <div class="mb-3">
+            <button type="button" class="btn btn-primary" onclick="showSelected()">显示选中的协议</button>
+        </div>
+        <div id="result"></div>
+    </div>
+
+    <script>
+        function showSelected() {
+            const select = document.getElementById('testProtocol');
+            const result = document.getElementById('result');
+            result.innerHTML = `<div class="alert alert-info">选中的协议: ${select.value}</div>`;
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>综合体验 · 语音链路实验台</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/font-awesome.min.css') }}">
+    <style>
+        :root {
+            --ink: #071019;
+            --panel: #0c1822;
+            --panel-2: #102330;
+            --line: rgba(132, 190, 210, .18);
+            --cyan: #45d7df;
+            --green: #6ce8ad;
+            --amber: #f6c66a;
+            --red: #ff7a78;
+            --text: #e7f4f5;
+            --muted: #88a5b0;
+            --shadow: 0 22px 70px rgba(0, 0, 0, .28);
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            color: var(--text);
+            background:
+                linear-gradient(rgba(69, 215, 223, .025) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(69, 215, 223, .025) 1px, transparent 1px),
+                radial-gradient(circle at 50% -10%, rgba(44, 143, 156, .24), transparent 42%),
+                var(--ink);
+            background-size: 28px 28px, 28px 28px, auto, auto;
+            font-family: "DIN Alternate", "Avenir Next", "PingFang SC", "Microsoft YaHei", sans-serif;
+            overflow-x: hidden;
+        }
+
+        button, input, select, textarea { font: inherit; }
+        button { cursor: pointer; }
+
+        .workbench { max-width: 1760px; margin: 0 auto; padding: 18px; }
+
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+            margin-bottom: 14px;
+            padding: 14px 18px;
+            border: 1px solid var(--line);
+            background: rgba(7, 16, 25, .78);
+            backdrop-filter: blur(18px);
+            box-shadow: var(--shadow);
+        }
+
+        .brand { display: flex; align-items: center; gap: 13px; min-width: 0; }
+        .brand-mark {
+            width: 42px; height: 42px; display: grid; place-items: center;
+            border: 1px solid rgba(69, 215, 223, .55); color: var(--cyan);
+            background: linear-gradient(145deg, rgba(69, 215, 223, .15), rgba(69, 215, 223, .02));
+            box-shadow: inset 0 0 24px rgba(69, 215, 223, .08);
+            font-weight: 900; letter-spacing: .06em;
+        }
+        .brand h1 { margin: 0; font-size: 18px; letter-spacing: .08em; }
+        .brand p { margin: 3px 0 0; color: var(--muted); font-size: 12px; letter-spacing: .05em; }
+
+        .system-flags { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+        .flag {
+            display: inline-flex; align-items: center; gap: 7px; padding: 7px 10px;
+            border: 1px solid var(--line); color: var(--muted); background: rgba(16, 35, 48, .62);
+            font-size: 11px; letter-spacing: .08em;
+        }
+        .flag::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #526d77; }
+        .flag.ready { color: var(--green); border-color: rgba(108, 232, 173, .26); }
+        .flag.ready::before { background: var(--green); box-shadow: 0 0 12px var(--green); }
+
+        .grid {
+            display: grid;
+            grid-template-columns: minmax(270px, .82fr) minmax(430px, 1.35fr) minmax(300px, .92fr);
+            gap: 14px;
+            align-items: stretch;
+        }
+
+        .column {
+            min-width: 0;
+            border: 1px solid var(--line);
+            background: linear-gradient(180deg, rgba(16, 35, 48, .94), rgba(9, 22, 31, .96));
+            box-shadow: var(--shadow);
+        }
+
+        .column-head {
+            display: flex; align-items: center; justify-content: space-between; gap: 10px;
+            min-height: 52px; padding: 0 16px; border-bottom: 1px solid var(--line);
+            background: rgba(7, 16, 25, .32);
+        }
+        .eyebrow { color: var(--cyan); font-size: 10px; letter-spacing: .22em; text-transform: uppercase; }
+        .column-head h2 { margin: 3px 0 0; font-size: 15px; letter-spacing: .06em; }
+
+        .ghost-btn, .solid-btn {
+            min-height: 34px; padding: 0 12px; border: 1px solid var(--line); color: var(--text);
+            background: rgba(10, 25, 35, .85); transition: .2s ease;
+        }
+        .ghost-btn:hover { color: var(--cyan); border-color: rgba(69, 215, 223, .52); }
+        .solid-btn { border-color: rgba(69, 215, 223, .4); background: var(--cyan); color: #04151a; font-weight: 800; }
+        .solid-btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
+
+        .config-body { padding: 14px; display: grid; gap: 12px; max-height: 760px; overflow: auto; }
+        .module { padding: 13px; border: 1px solid var(--line); background: rgba(5, 15, 22, .35); }
+        .module-title { display: flex; align-items: center; justify-content: space-between; margin-bottom: 11px; }
+        .module-title strong { font-size: 12px; letter-spacing: .08em; }
+        .module-index { color: var(--cyan); font: 700 10px/1 monospace; }
+
+        .field { display: grid; gap: 6px; margin-top: 9px; }
+        .field:first-of-type { margin-top: 0; }
+        .field span { color: var(--muted); font-size: 11px; }
+        .field input, .field select, .field textarea {
+            width: 100%; min-height: 36px; padding: 8px 10px; color: var(--text);
+            border: 1px solid var(--line); outline: none; background: #091822;
+        }
+        .field textarea { min-height: 92px; resize: vertical; line-height: 1.55; }
+        .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--cyan); box-shadow: 0 0 0 2px rgba(69, 215, 223, .08); }
+
+        .switch-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+        .switch-copy strong { display: block; font-size: 12px; }
+        .switch-copy small { color: var(--muted); font-size: 10px; }
+        .switch { position: relative; width: 43px; height: 23px; flex: 0 0 auto; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .switch i { position: absolute; inset: 0; border: 1px solid var(--line); background: #07131c; transition: .2s; }
+        .switch i::after { content: ""; position: absolute; width: 15px; height: 15px; top: 3px; left: 3px; background: #5b737b; transition: .2s; }
+        .switch input:checked + i { border-color: rgba(108, 232, 173, .55); background: rgba(108, 232, 173, .12); }
+        .switch input:checked + i::after { transform: translateX(20px); background: var(--green); box-shadow: 0 0 12px rgba(108, 232, 173, .55); }
+
+        .tuning { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .tuning .field { margin: 0; }
+
+        .stage {
+            min-height: 760px;
+            display: grid;
+            grid-template-rows: auto 245px minmax(210px, 1fr) auto;
+        }
+
+        .voice-orbit {
+            position: relative; display: grid; place-items: center; overflow: hidden;
+            border-bottom: 1px solid var(--line);
+            background: radial-gradient(circle, rgba(69, 215, 223, .11), transparent 62%);
+        }
+        .voice-orbit::before, .voice-orbit::after {
+            content: ""; position: absolute; border: 1px solid rgba(69, 215, 223, .18); border-radius: 50%;
+            animation: rotate 18s linear infinite;
+        }
+        .voice-orbit::before { width: 186px; height: 186px; border-style: dashed; }
+        .voice-orbit::after { width: 134px; height: 134px; animation-direction: reverse; animation-duration: 11s; }
+        .core {
+            position: relative; z-index: 2; width: 88px; height: 88px; display: grid; place-items: center;
+            border-radius: 50%; color: var(--cyan); border: 1px solid rgba(69, 215, 223, .7);
+            background: #0b202a; box-shadow: 0 0 0 14px rgba(69, 215, 223, .04), 0 0 50px rgba(69, 215, 223, .22);
+            font-size: 27px; transition: .25s ease;
+        }
+        .recording .core { color: var(--red); border-color: var(--red); box-shadow: 0 0 0 14px rgba(255, 122, 120, .05), 0 0 55px rgba(255, 122, 120, .28); }
+        .speaking .core { color: var(--green); border-color: var(--green); animation: pulse 1.15s ease-in-out infinite; }
+        .orbit-status { position: absolute; bottom: 20px; text-align: center; }
+        .orbit-status strong { display: block; font-size: 13px; letter-spacing: .08em; }
+        .orbit-status small { color: var(--muted); font-size: 10px; }
+
+        @keyframes rotate { to { transform: rotate(360deg); } }
+        @keyframes pulse { 50% { transform: scale(1.06); box-shadow: 0 0 0 20px rgba(108, 232, 173, .03), 0 0 65px rgba(108, 232, 173, .35); } }
+
+        .messages { padding: 16px; overflow: auto; display: flex; flex-direction: column; gap: 11px; min-height: 220px; }
+        .empty-state { margin: auto; max-width: 330px; text-align: center; color: var(--muted); font-size: 12px; line-height: 1.7; }
+        .message { max-width: 84%; padding: 10px 12px; border: 1px solid var(--line); line-height: 1.58; font-size: 13px; white-space: pre-wrap; }
+        .message.user { align-self: flex-end; color: #06161a; background: var(--cyan); border-color: var(--cyan); }
+        .message.assistant { align-self: flex-start; background: rgba(18, 45, 58, .75); }
+        .message.error { align-self: center; color: #ffd1cf; border-color: rgba(255, 122, 120, .4); background: rgba(255, 122, 120, .08); }
+
+        .composer { border-top: 1px solid var(--line); padding: 12px; background: rgba(5, 15, 22, .52); }
+        .composer textarea { width: 100%; min-height: 66px; max-height: 140px; resize: vertical; padding: 10px; color: var(--text); border: 1px solid var(--line); background: #07151e; outline: none; }
+        .composer-actions { display: grid; grid-template-columns: 1fr auto; gap: 9px; margin-top: 9px; }
+        .mic-btn {
+            min-height: 46px; border: 1px solid rgba(69, 215, 223, .45); color: var(--text);
+            background: linear-gradient(90deg, rgba(69, 215, 223, .12), rgba(108, 232, 173, .08));
+            font-weight: 800; letter-spacing: .06em;
+        }
+        .mic-btn:hover { border-color: var(--cyan); }
+        .recording .mic-btn { color: #fff; border-color: rgba(255, 122, 120, .55); background: rgba(255, 122, 120, .12); }
+        .send-btn { min-width: 98px; border: 0; color: #04151a; background: var(--amber); font-weight: 900; }
+
+        .telemetry { padding: 12px; display: grid; gap: 12px; }
+        .live-transcript { min-height: 90px; padding: 12px; border: 1px solid var(--line); background: rgba(5, 15, 22, .52); }
+        .live-transcript small { display: block; margin-bottom: 8px; color: var(--cyan); font-size: 9px; letter-spacing: .18em; }
+        .live-transcript p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
+
+        .stage-list { display: grid; gap: 7px; }
+        .stage-row {
+            display: grid; grid-template-columns: 8px 1fr auto; align-items: center; gap: 9px;
+            min-height: 38px; padding: 0 10px; border: 1px solid var(--line); background: rgba(7, 20, 28, .55);
+        }
+        .stage-row i { width: 6px; height: 6px; border-radius: 50%; background: #425b65; }
+        .stage-row.active i { background: var(--green); box-shadow: 0 0 11px var(--green); }
+        .stage-row span { color: var(--muted); font-size: 11px; }
+        .stage-row strong { font: 700 11px/1 "SFMono-Regular", Consolas, monospace; color: var(--text); }
+
+        .event-log { max-height: 255px; overflow: auto; border-top: 1px solid var(--line); }
+        .log-line { display: grid; grid-template-columns: 52px 1fr; gap: 8px; padding: 8px 10px; border-bottom: 1px solid rgba(132, 190, 210, .09); font: 10px/1.45 "SFMono-Regular", Consolas, monospace; }
+        .log-line time { color: var(--cyan); }
+        .log-line span { color: var(--muted); overflow-wrap: anywhere; }
+
+        .hint { padding: 10px 12px; color: var(--muted); border-top: 1px solid var(--line); font-size: 10px; line-height: 1.6; }
+
+        @media (max-width: 1180px) {
+            .grid { grid-template-columns: minmax(260px, .8fr) minmax(420px, 1.2fr); }
+            .telemetry-column { grid-column: 1 / -1; }
+            .telemetry { grid-template-columns: .8fr 1.2fr; }
+            .event-log { grid-column: 1 / -1; }
+        }
+
+        @media (max-width: 760px) {
+            .workbench { padding: 8px; }
+            .topbar { align-items: flex-start; padding: 12px; }
+            .system-flags { display: none; }
+            .grid { grid-template-columns: 1fr; }
+            .telemetry-column { grid-column: auto; }
+            .config-body { max-height: none; }
+            .stage { min-height: 690px; grid-template-rows: auto 210px minmax(210px, 1fr) auto; }
+            .telemetry { grid-template-columns: 1fr; }
+            .event-log { grid-column: auto; }
+            .message { max-width: 92%; }
+            .tuning { grid-template-columns: 1fr 1fr; }
+            .ghost-btn, .solid-btn { min-height: 42px; }
+        }
+    </style>
+</head>
+<body>
+<div class="workbench" id="workbench">
+    <header class="topbar">
+        <div class="brand">
+            <div class="brand-mark">VX</div>
+            <div>
+                <h1>VOICE CHAIN LAB / 综合体验</h1>
+                <p>ONLINE IAT · STREAMING LLM · SENTENCE TTS</p>
+            </div>
+        </div>
+        <div class="system-flags">
+            <span class="flag" id="readyIat">IAT</span>
+            <span class="flag" id="readyLlm">LLM</span>
+            <span class="flag" id="readyTts">TTS</span>
+        </div>
+    </header>
+
+    <main class="grid">
+        <section class="column config-column">
+            <div class="column-head">
+                <div><span class="eyebrow">Capability Rack</span><h2>链路配置</h2></div>
+                <button class="solid-btn" id="saveConfig" type="button">应用参数</button>
+            </div>
+            <div class="config-body">
+                <div class="module">
+                    <div class="module-title"><strong>识别与模型</strong><span class="module-index">01</span></div>
+                    <label class="field"><span>IAT 能力</span><select id="iatType"></select></label>
+                    <label class="field"><span>大模型</span><select id="model"></select></label>
+                    <div class="tuning">
+                        <label class="field"><span>温度</span><input id="temperature" type="number" min="0" max="1" step="0.1"></label>
+                        <label class="field"><span>最大输出</span><input id="maxTokens" type="number" min="128" max="2048" step="128"></label>
+                    </div>
+                </div>
+
+                <div class="module">
+                    <div class="module-title"><strong>声音输出</strong><span class="module-index">02</span></div>
+                    <label class="field"><span>TTS 能力</span><select id="ttsProvider"></select></label>
+                    <label class="field"><span>发音人</span><select id="voice"></select></label>
+                    <div class="field">
+                        <div class="switch-line">
+                            <div class="switch-copy"><strong>播报期间门控 ASR</strong><small>阻止扬声器回声进入下一轮</small></div>
+                            <label class="switch"><input id="ttsNoInterrupt" type="checkbox"><i></i></label>
+                        </div>
+                    </div>
+                    <label class="field"><span>打断词</span><input id="interruptWord" maxlength="12" placeholder="停一下"></label>
+                </div>
+
+                <div class="module">
+                    <div class="module-title"><strong>断句控制</strong><span class="module-index">03</span></div>
+                    <div class="tuning">
+                        <label class="field"><span>静默 ms</span><input id="silenceMs" type="number" min="250" max="800"></label>
+                        <label class="field"><span>最短成句 ms</span><input id="minSpeechMs" type="number" min="300" max="800"></label>
+                        <label class="field"><span>拾音阈值</span><input id="threshold" type="number" min="0.006" max="0.05" step="0.002"></label>
+                        <label class="field"><span>前置缓存 ms</span><input id="preSpeechMs" type="number" min="100" max="500"></label>
+                    </div>
+                </div>
+
+                <div class="module">
+                    <div class="module-title"><strong>角色提示词</strong><span class="module-index">04</span></div>
+                    <label class="field"><textarea id="rolePrompt" maxlength="4000"></textarea></label>
+                </div>
+            </div>
+        </section>
+
+        <section class="column stage" id="stage">
+            <div class="column-head">
+                <div><span class="eyebrow">Live Session</span><h2>真人级语音对话链路</h2></div>
+                <button class="ghost-btn" id="newSession" type="button">新一轮</button>
+            </div>
+            <div class="voice-orbit">
+                <div class="core"><i class="fas fa-wave-square"></i></div>
+                <div class="orbit-status"><strong id="status">正在初始化</strong><small id="sessionLabel">SESSION / --</small></div>
+            </div>
+            <div class="messages" id="messages">
+                <div class="empty-state" id="emptyState">点击“开始持续监听”后直接说话，系统会在静默时自动结束本句；也可以从下方发送文字。</div>
+            </div>
+            <div class="composer">
+                <textarea id="textInput" maxlength="2000" placeholder="试试：用两句话介绍这套语音链路"></textarea>
+                <div class="composer-actions">
+                    <button class="mic-btn" id="micBtn" type="button"><i class="fas fa-microphone"></i> <span>开始持续监听</span></button>
+                    <button class="send-btn" id="sendText" type="button">发送文字</button>
+                </div>
+            </div>
+        </section>
+
+        <section class="column telemetry-column">
+            <div class="column-head">
+                <div><span class="eyebrow">Telemetry</span><h2>链路诊断</h2></div>
+                <span class="eyebrow" id="traceLabel">TRACE / --</span>
+            </div>
+            <div class="telemetry">
+                <div class="live-transcript"><small>LIVE TRANSCRIPT</small><p id="liveTranscript">等待语音或文字输入</p></div>
+                <div class="stage-list" id="stageList"></div>
+                <div class="event-log" id="eventLog"></div>
+            </div>
+            <div class="hint">麦克风需在 HTTPS 或 localhost 下使用。播报期间默认只检测打断词，播报结束 500ms 后恢复普通收音。</div>
+        </section>
+    </main>
+</div>
+
+<script src="{{ url_for('static', filename='js/socket.io.min.js') }}"></script>
+<script>
+(() => {
+    "use strict";
+    const STORAGE_KEY = "kfpt.comprehensive.config.v1";
+    const $ = (id) => document.getElementById(id);
+    const state = {
+        socket: null,
+        configData: null,
+        config: null,
+        sessionId: "",
+        activeTurnId: "",
+        assistantNode: null,
+        diagnostics: new Map(),
+        ttsParts: new Map(),
+        audioQueue: [],
+        currentAudio: null,
+        audioPlaying: false,
+        interruptedTurns: new Set(),
+        recorder: {
+            stream: null, context: null, source: null, node: null, sink: null,
+            inputRate: 48000, targetRate: 16000, active: false, speaking: false,
+            startedAt: 0, lastVoiceAt: 0, chunks: [], preBuffer: [], streamingStarted: false,
+            turnId: "", traceId: "", interruptSpeaking: false, interruptStartedAt: 0,
+            interruptLastVoiceAt: 0, interruptChunks: [], interruptInFlight: false,
+        },
+    };
+
+    const stageLabels = {
+        audio_received: "服务端接收", asr_done: "转写完成", llm_first_token: "模型首字",
+        reply_sentence: "首段回复", tts_first_chunk: "TTS 首包", tts_done: "合成完成",
+        playback_start: "开始播报",
+    };
+    const stageOrder = Object.keys(stageLabels);
+
+    function setStatus(text) { $("status").textContent = text; }
+    function setBodyMode(name, active) { document.body.classList.toggle(name, active); }
+    function nowLabel() { return new Date().toLocaleTimeString("zh-CN", { hour12: false }); }
+    function makeId(prefix) { return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`; }
+
+    function addLog(text) {
+        const row = document.createElement("div");
+        row.className = "log-line";
+        row.innerHTML = `<time>${nowLabel()}</time><span></span>`;
+        row.querySelector("span").textContent = text;
+        $("eventLog").prepend(row);
+        while ($("eventLog").children.length > 24) $("eventLog").lastElementChild.remove();
+    }
+
+    function addMessage(kind, text, live = false) {
+        $("emptyState")?.remove();
+        const node = document.createElement("div");
+        node.className = `message ${kind}${live ? " live" : ""}`;
+        node.textContent = text;
+        $("messages").appendChild(node);
+        $("messages").scrollTop = $("messages").scrollHeight;
+        while ($("messages").children.length > 24) $("messages").firstElementChild.remove();
+        return node;
+    }
+
+    function appendAssistant(delta) {
+        if (!state.assistantNode || !state.assistantNode.isConnected) state.assistantNode = addMessage("assistant", "", true);
+        state.assistantNode.textContent += delta;
+        $("messages").scrollTop = $("messages").scrollHeight;
+    }
+
+    function resetTurnVisuals(traceId = "") {
+        state.assistantNode = null;
+        state.diagnostics = new Map();
+        $("traceLabel").textContent = traceId ? `TRACE / ${traceId.slice(-8)}` : "TRACE / --";
+        renderStages();
+    }
+
+    function renderStages() {
+        $("stageList").innerHTML = stageOrder.map((stage) => {
+            const item = state.diagnostics.get(stage);
+            return `<div class="stage-row ${item ? "active" : ""}"><i></i><span>${stageLabels[stage]}</span><strong>${item ? `${Math.round(item.elapsed_ms)}ms` : "--"}</strong></div>`;
+        }).join("");
+    }
+
+    function updateDiagnostic(payload) {
+        if (!payload?.stage) return;
+        state.diagnostics.set(payload.stage, payload);
+        renderStages();
+    }
+
+    function readStoredConfig(defaults) {
+        try { return { ...defaults, ...JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") }; }
+        catch (_) { return { ...defaults }; }
+    }
+
+    function fillSelect(select, items, value) {
+        select.innerHTML = items.map((item) => {
+            const optionValue = typeof item === "string" ? item : item.value;
+            const label = typeof item === "string" ? item : item.label;
+            return `<option value="${escapeHtml(optionValue)}">${escapeHtml(label)}</option>`;
+        }).join("");
+        select.value = value;
+    }
+
+    function escapeHtml(value) {
+        return String(value).replace(/[&<>'"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" }[char]));
+    }
+
+    function renderVoices(selected) {
+        const provider = $("ttsProvider").value;
+        const voices = state.configData.options.voices[provider] || [];
+        $("voice").innerHTML = voices.map((voice) => `<option value="${escapeHtml(voice.code)}">${escapeHtml(voice.name)} · ${escapeHtml(voice.gender || voice.language || "")}</option>`).join("");
+        $("voice").value = voices.some((voice) => voice.code === selected) ? selected : (voices[0]?.code || "");
+    }
+
+    function writeControls(config) {
+        fillSelect($("iatType"), state.configData.options.iat_types, config.iat_type);
+        fillSelect($("model"), state.configData.options.models, config.model);
+        fillSelect($("ttsProvider"), state.configData.options.tts_providers, config.tts_provider);
+        renderVoices(config.voice);
+        $("temperature").value = config.temperature;
+        $("maxTokens").value = config.max_tokens;
+        $("ttsNoInterrupt").checked = config.tts_no_interrupt !== false;
+        $("interruptWord").value = config.interrupt_word;
+        $("silenceMs").value = config.silence_ms;
+        $("minSpeechMs").value = config.min_speech_ms;
+        $("threshold").value = config.threshold;
+        $("preSpeechMs").value = config.pre_speech_ms;
+        $("rolePrompt").value = config.role_prompt;
+    }
+
+    function readControls() {
+        return {
+            iat_type: $("iatType").value,
+            model: $("model").value,
+            temperature: Number($("temperature").value),
+            max_tokens: Number($("maxTokens").value),
+            tts_provider: $("ttsProvider").value,
+            voice: $("voice").value,
+            tts_no_interrupt: $("ttsNoInterrupt").checked,
+            interrupt_word: $("interruptWord").value.trim() || "停一下",
+            silence_ms: Number($("silenceMs").value),
+            min_speech_ms: Number($("minSpeechMs").value),
+            threshold: Number($("threshold").value),
+            pre_speech_ms: Number($("preSpeechMs").value),
+            max_speech_ms: 10000,
+            role_prompt: $("rolePrompt").value.trim(),
+        };
+    }
+
+    function applyConfig(announce = true) {
+        state.config = readControls();
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.config));
+        state.socket?.emit("comprehensive_session_start", { config: state.config });
+        if (announce) { setStatus("参数已应用"); addLog("非敏感参数已保存到浏览器"); }
+    }
+
+    function updateReadiness(ready) {
+        [["readyIat", ready.iat], ["readyLlm", ready.llm], ["readyTts", ready.tts]].forEach(([id, ok]) => $(id).classList.toggle("ready", !!ok));
+    }
+
+    function connectSocket() {
+        state.socket = io("/comprehensive", { path: "/kfpt/socket.io", transports: ["websocket", "polling"] });
+        state.socket.on("connect", () => {
+            setStatus("链路待命");
+            addLog("综合交互通道已连接");
+            state.socket.emit("comprehensive_session_start", { config: state.config });
+        });
+        state.socket.on("disconnect", () => { setStatus("连接已断开"); addLog("综合交互通道已断开"); });
+        state.socket.on("connect_error", (error) => { setStatus("连接失败"); addMessage("error", error.message || "Socket.IO 连接失败"); });
+        state.socket.on("comprehensive_event", handleEvent);
+    }
+
+    function handleEvent(event) {
+        const type = event.event_type;
+        const payload = event.payload || {};
+        if (event.session_id) {
+            state.sessionId = event.session_id;
+            $("sessionLabel").textContent = `SESSION / ${event.session_id.slice(0, 8)}`;
+        }
+        if (type === "session_ready") {
+            updateReadiness(payload.ready || {});
+            setStatus("链路待命");
+            return;
+        }
+        if (type === "audio_started") { state.activeTurnId = event.turn_id; resetTurnVisuals(payload.trace_id); setStatus("正在收音"); addLog("IAT 上游会话已创建"); }
+        if (type === "user_text") { state.activeTurnId = event.turn_id; resetTurnVisuals(); addMessage("user", payload.text); setStatus("模型生成中"); }
+        if (type === "asr_partial") { $("liveTranscript").textContent = payload.text || "正在识别"; setStatus("正在识别"); }
+        if (type === "asr_final") { $("liveTranscript").textContent = payload.text; addMessage("user", payload.text); setStatus("模型生成中"); addLog(`识别完成：${payload.text}`); }
+        if (type === "llm_delta") { appendAssistant(payload.content || ""); setStatus("模型回复中"); }
+        if (type === "reply_sentence") addLog(`分句 ${payload.sentence_seq}：${payload.text}`);
+        if (type === "tts_start") { setStatus("语音合成中"); setBodyMode("speaking", true); }
+        if (type === "tts_audio_chunk") receiveAudioChunk(event.turn_id, payload);
+        if (type === "diagnostic") updateDiagnostic(payload);
+        if (type === "turn_done") { state.assistantNode = null; addLog(`本轮服务端完成 ${payload.total_ms || "--"}ms`); if (!state.audioPlaying && !state.audioQueue.length) finishPlaybackCycle(); }
+        if (type === "interrupt_detected") { state.interruptedTurns.add(event.turn_id); stopPlayback(); addLog(`命中打断词：${payload.text || state.config.interrupt_word}`); setStatus("播报已打断"); }
+        if (type === "interrupt_ignored") { state.recorder.interruptInFlight = false; addLog(`未命中打断词：${payload.text || "无有效文本"}`); }
+        if (type === "turn_cancelled") { stopPlayback(); state.assistantNode = null; setStatus("本轮已取消"); }
+        if (type === "session_reset") { resetExperience(); setStatus("新一轮已开启"); }
+        if (type === "error") {
+            const message = payload.message || "服务暂不可用";
+            addLog(`${payload.stage || "service"} 错误：${message}`);
+            if (payload.stage !== "tts" && !(payload.stage === "iat" && message.includes("没有识别到"))) addMessage("error", message);
+            setStatus("链路异常"); state.recorder.interruptInFlight = false;
+        }
+    }
+
+    function receiveAudioChunk(turnId, payload) {
+        if (state.interruptedTurns.has(turnId)) return;
+        const key = `${turnId}:${payload.sentence_seq}`;
+        const item = state.ttsParts.get(key) || { parts: [], mime: payload.mime || "audio/mpeg", turnId };
+        item.parts[payload.chunk_index] = base64ToBytes(payload.audio || "");
+        state.ttsParts.set(key, item);
+        if (!payload.is_last) return;
+        state.ttsParts.delete(key);
+        const blob = new Blob(item.parts.filter(Boolean), { type: item.mime });
+        state.audioQueue.push({ url: URL.createObjectURL(blob), turnId });
+        drainAudioQueue();
+    }
+
+    function drainAudioQueue() {
+        if (state.audioPlaying) return;
+        while (state.audioQueue.length && state.interruptedTurns.has(state.audioQueue[0].turnId)) URL.revokeObjectURL(state.audioQueue.shift().url);
+        const item = state.audioQueue.shift();
+        if (!item) { finishPlaybackCycle(); return; }
+        const audio = new Audio(item.url);
+        state.currentAudio = audio;
+        state.audioPlaying = true;
+        setBodyMode("speaking", true);
+        setStatus("正在播报");
+        const elapsed = state.diagnostics.get("tts_first_chunk")?.elapsed_ms || 0;
+        state.diagnostics.set("playback_start", { stage: "playback_start", elapsed_ms: elapsed });
+        renderStages();
+        audio.onended = audio.onerror = () => {
+            URL.revokeObjectURL(item.url);
+            state.currentAudio = null;
+            state.audioPlaying = false;
+            drainAudioQueue();
+        };
+        audio.play().catch((error) => {
+            addLog(`浏览器阻止播放：${error.message}`);
+            audio.onerror();
+        });
+    }
+
+    function stopPlayback() {
+        if (state.currentAudio) {
+            state.currentAudio.pause();
+            state.currentAudio.removeAttribute("src");
+            state.currentAudio.load();
+            state.currentAudio = null;
+        }
+        state.audioQueue.forEach((item) => URL.revokeObjectURL(item.url));
+        state.audioQueue = [];
+        state.ttsParts.clear();
+        state.audioPlaying = false;
+        setBodyMode("speaking", false);
+        state.recorder.interruptInFlight = false;
+    }
+
+    function finishPlaybackCycle() {
+        setBodyMode("speaking", false);
+        state.recorder.interruptInFlight = false;
+        setTimeout(() => {
+            if (state.recorder.active && !state.audioPlaying) setStatus("持续监听中");
+            else if (!state.recorder.active) setStatus("链路待命");
+        }, 500);
+    }
+
+    function isAsrBlocked() { return state.config?.tts_no_interrupt && (state.audioPlaying || document.body.classList.contains("speaking")); }
+
+    async function startListening() {
+        if (!navigator.mediaDevices?.getUserMedia) throw new Error("当前浏览器不支持麦克风采集");
+        const recorder = state.recorder;
+        recorder.stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+        recorder.context = new (window.AudioContext || window.webkitAudioContext)();
+        recorder.inputRate = recorder.context.sampleRate;
+        recorder.source = recorder.context.createMediaStreamSource(recorder.stream);
+        try {
+            const code = `class PcmCapture extends AudioWorkletProcessor { process(inputs) { const input = inputs[0] && inputs[0][0]; if (input) this.port.postMessage(input.slice(0)); return true; } } registerProcessor('pcm-capture', PcmCapture);`;
+            const url = URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
+            await recorder.context.audioWorklet.addModule(url);
+            URL.revokeObjectURL(url);
+            recorder.node = new AudioWorkletNode(recorder.context, "pcm-capture");
+            recorder.node.port.onmessage = (event) => processAudioFrame(event.data);
+            recorder.sink = recorder.context.createGain(); recorder.sink.gain.value = 0;
+            recorder.source.connect(recorder.node); recorder.node.connect(recorder.sink); recorder.sink.connect(recorder.context.destination);
+            addLog("AudioWorklet 采集已启用");
+        } catch (error) {
+            recorder.node = recorder.context.createScriptProcessor(4096, 1, 1);
+            recorder.node.onaudioprocess = (event) => processAudioFrame(event.inputBuffer.getChannelData(0));
+            recorder.source.connect(recorder.node); recorder.node.connect(recorder.context.destination);
+            addLog("使用兼容采集模式");
+        }
+        recorder.active = true;
+        setBodyMode("recording", true);
+        $("micBtn").querySelector("span").textContent = "持续监听中，点击停止";
+        setStatus("持续监听中");
+    }
+
+    function stopListening() {
+        const recorder = state.recorder;
+        finalizeUtterance(true);
+        recorder.active = false; recorder.speaking = false; recorder.streamingStarted = false;
+        recorder.chunks = []; recorder.preBuffer = []; recorder.interruptChunks = [];
+        try { recorder.node?.disconnect(); recorder.source?.disconnect(); recorder.sink?.disconnect(); } catch (_) {}
+        recorder.context?.close(); recorder.stream?.getTracks().forEach((track) => track.stop());
+        recorder.stream = recorder.context = recorder.source = recorder.node = recorder.sink = null;
+        setBodyMode("recording", false);
+        $("micBtn").querySelector("span").textContent = "开始持续监听";
+        if (!state.audioPlaying) setStatus("监听已停止");
+    }
+
+    function processAudioFrame(raw) {
+        const recorder = state.recorder;
+        if (!recorder.active) return;
+        const frame = downsample(raw, recorder.inputRate, recorder.targetRate);
+        const rms = calculateRms(frame);
+        const now = performance.now();
+        if (isAsrBlocked()) { processInterruptFrame(frame, rms, now); return; }
+        const voice = rms >= Number(state.config.threshold || 0.018);
+        if (!recorder.speaking) {
+            pushPreBuffer(frame);
+            if (!voice) return;
+            recorder.speaking = true; recorder.startedAt = now; recorder.lastVoiceAt = now;
+            recorder.chunks = recorder.preBuffer.slice(); recorder.chunks.push(frame); recorder.preBuffer = [];
+            setStatus("检测到语音");
+            return;
+        }
+        recorder.chunks.push(frame);
+        const wasStreaming = recorder.streamingStarted;
+        if (!wasStreaming && now - recorder.startedAt >= state.config.min_speech_ms) startAudioTurn();
+        if (wasStreaming && recorder.streamingStarted) sendAudioFrame(frame);
+        if (voice) recorder.lastVoiceAt = now;
+        if (now - recorder.lastVoiceAt >= state.config.silence_ms || now - recorder.startedAt >= state.config.max_speech_ms) finalizeUtterance(false);
+    }
+
+    function startAudioTurn() {
+        const recorder = state.recorder;
+        recorder.turnId = makeId("turn"); recorder.traceId = makeId("trace"); recorder.streamingStarted = true;
+        state.activeTurnId = recorder.turnId; resetTurnVisuals(recorder.traceId);
+        state.socket.emit("comprehensive_audio_start", { turn_id: recorder.turnId, trace_id: recorder.traceId, config: state.config });
+        recorder.chunks.forEach(sendAudioFrame);
+    }
+
+    function sendAudioFrame(frame) {
+        if (!state.recorder.streamingStarted) return;
+        state.socket.emit("comprehensive_audio_chunk", { turn_id: state.recorder.turnId, audio: bytesToBase64(floatToPcm16(frame)) });
+    }
+
+    function finalizeUtterance(force) {
+        const recorder = state.recorder;
+        if (!recorder.speaking) return;
+        const duration = performance.now() - recorder.startedAt;
+        recorder.speaking = false;
+        if (!recorder.streamingStarted && duration >= state.config.min_speech_ms) startAudioTurn();
+        if (recorder.streamingStarted) {
+            state.socket.emit("comprehensive_audio_end", { turn_id: recorder.turnId });
+            recorder.streamingStarted = false;
+            setStatus("等待识别结果");
+        }
+        recorder.chunks = []; recorder.preBuffer = [];
+    }
+
+    function processInterruptFrame(frame, rms, now) {
+        const recorder = state.recorder;
+        if (recorder.interruptInFlight || !state.config.interrupt_word) return;
+        const voice = rms >= Math.max(state.config.threshold * 1.5, state.config.threshold + 0.006);
+        if (!recorder.interruptSpeaking) {
+            if (!voice) return;
+            recorder.interruptSpeaking = true; recorder.interruptStartedAt = now; recorder.interruptLastVoiceAt = now; recorder.interruptChunks = [frame];
+            setStatus("检测打断词"); return;
+        }
+        recorder.interruptChunks.push(frame);
+        if (voice) recorder.interruptLastVoiceAt = now;
+        if (now - recorder.interruptLastVoiceAt >= Math.max(260, state.config.silence_ms) || now - recorder.interruptStartedAt >= 1800) finalizeInterrupt();
+    }
+
+    function finalizeInterrupt() {
+        const recorder = state.recorder;
+        const chunks = recorder.interruptChunks;
+        recorder.interruptSpeaking = false; recorder.interruptChunks = [];
+        const bytes = floatToPcm16(concatFrames(chunks));
+        if (bytes.byteLength < 2400) return;
+        recorder.interruptInFlight = true;
+        state.socket.emit("comprehensive_interrupt_audio", { audio: bytesToBase64(bytes) });
+    }
+
+    function pushPreBuffer(frame) {
+        const recorder = state.recorder;
+        recorder.preBuffer.push(frame);
+        const limit = Math.floor(recorder.targetRate * state.config.pre_speech_ms / 1000);
+        let total = recorder.preBuffer.reduce((sum, item) => sum + item.length, 0);
+        while (total > limit && recorder.preBuffer.length > 1) total -= recorder.preBuffer.shift().length;
+    }
+
+    function downsample(input, inputRate, outputRate) {
+        if (inputRate === outputRate) return new Float32Array(input);
+        const ratio = inputRate / outputRate;
+        const result = new Float32Array(Math.floor(input.length / ratio));
+        for (let i = 0; i < result.length; i++) result[i] = input[Math.floor(i * ratio)] || 0;
+        return result;
+    }
+    function calculateRms(frame) { let sum = 0; for (const value of frame) sum += value * value; return Math.sqrt(sum / Math.max(frame.length, 1)); }
+    function concatFrames(frames) { const out = new Float32Array(frames.reduce((sum, frame) => sum + frame.length, 0)); let offset = 0; frames.forEach((frame) => { out.set(frame, offset); offset += frame.length; }); return out; }
+    function floatToPcm16(samples) { const bytes = new Uint8Array(samples.length * 2); const view = new DataView(bytes.buffer); samples.forEach((sample, index) => { const value = Math.max(-1, Math.min(1, sample)); view.setInt16(index * 2, value < 0 ? value * 0x8000 : value * 0x7fff, true); }); return bytes; }
+    function bytesToBase64(bytes) { let binary = ""; for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(binary); }
+    function base64ToBytes(value) { const binary = atob(value); const bytes = new Uint8Array(binary.length); for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i); return bytes; }
+
+    function resetExperience() {
+        stopPlayback();
+        $("messages").innerHTML = '<div class="empty-state" id="emptyState">新一轮已开启，可以继续说话或发送文字。</div>';
+        $("liveTranscript").textContent = "等待语音或文字输入";
+        $("eventLog").innerHTML = "";
+        state.assistantNode = null; state.activeTurnId = ""; resetTurnVisuals();
+    }
+
+    async function initialize() {
+        renderStages();
+        state.configData = await fetch("/kfpt/api/comprehensive/config").then((response) => {
+            if (!response.ok) throw new Error(`配置加载失败：${response.status}`);
+            return response.json();
+        });
+        state.config = readStoredConfig(state.configData.defaults);
+        writeControls(state.config);
+        updateReadiness(state.configData.ready);
+        state.config = readControls();
+        connectSocket();
+        const resize = () => parent.postMessage({ type: "kfpt:resize-frame", height: document.documentElement.scrollHeight }, "*");
+        new ResizeObserver(resize).observe($("workbench"));
+        resize();
+    }
+
+    $("saveConfig").addEventListener("click", () => applyConfig(true));
+    $("ttsProvider").addEventListener("change", () => renderVoices(""));
+    $("newSession").addEventListener("click", () => { state.socket.emit("comprehensive_session_reset"); resetExperience(); });
+    $("sendText").addEventListener("click", () => {
+        const text = $("textInput").value.trim();
+        if (!text) return;
+        $("textInput").value = "";
+        const turnId = makeId("turn"); state.activeTurnId = turnId;
+        state.socket.emit("comprehensive_text", { turn_id: turnId, text, config: state.config });
+    });
+    $("textInput").addEventListener("keydown", (event) => { if ((event.ctrlKey || event.metaKey) && event.key === "Enter") $("sendText").click(); });
+    $("micBtn").addEventListener("click", async () => {
+        try { if (state.recorder.active) stopListening(); else await startListening(); }
+        catch (error) { addMessage("error", error.message || "无法使用麦克风"); setStatus("麦克风不可用"); }
+    });
+    window.addEventListener("beforeunload", () => { if (state.recorder.active) stopListening(); state.socket?.emit("comprehensive_session_reset"); });
+
+    initialize().catch((error) => { setStatus("初始化失败"); addMessage("error", error.message || String(error)); addLog(error.stack || String(error)); });
+})();
+</script>
+</body>
+</html>

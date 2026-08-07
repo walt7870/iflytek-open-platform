@@ -1,0 +1,1209 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>实时语音转写</title>
+    <link href="{{ url_for('static', filename='css/bootstrap.min.css') }}" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/font-awesome.min.css') }}">
+    <style>
+        :root {
+            --ink: #18212f;
+            --muted: #667085;
+            --line: #d8dee9;
+            --panel: #ffffff;
+            --paper: #f6f8fb;
+            --blue: #2563eb;
+            --green: #059669;
+            --amber: #d97706;
+            --red: #dc2626;
+        }
+
+        body {
+            margin: 0;
+            padding: 18px;
+            color: var(--ink);
+            background: linear-gradient(180deg, rgba(37, 99, 235, 0.08), transparent 220px), var(--paper);
+            font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+        }
+
+        .rtasr-shell {
+            max-width: 1220px;
+            margin: 0 auto;
+        }
+
+        .topbar {
+            display: flex;
+            justify-content: space-between;
+            gap: 16px;
+            align-items: center;
+            margin-bottom: 14px;
+        }
+
+        .topbar h1 {
+            margin: 0;
+            font-size: 1.35rem;
+            font-weight: 700;
+            letter-spacing: 0;
+        }
+
+        .service-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            min-height: 30px;
+            padding: 4px 10px;
+            border: 1px solid rgba(37, 99, 235, 0.2);
+            border-radius: 6px;
+            color: #1d4ed8;
+            background: rgba(37, 99, 235, 0.08);
+            font-size: 0.82rem;
+            white-space: nowrap;
+        }
+
+        .service-tabs {
+            border-bottom: 1px solid var(--line);
+            gap: 4px;
+        }
+
+        .service-tabs .nav-link {
+            color: var(--muted);
+            border: 1px solid transparent;
+            border-radius: 6px 6px 0 0;
+            padding: 10px 14px;
+            font-weight: 600;
+        }
+
+        .service-tabs .nav-link.active {
+            color: var(--blue);
+            background: var(--panel);
+            border-color: var(--line) var(--line) var(--panel);
+        }
+
+        .rtasr-panel {
+            transition: none;
+        }
+
+        .rtasr-panel.fade {
+            opacity: 1;
+        }
+
+        .workbench {
+            background: var(--panel);
+            border: 1px solid var(--line);
+            border-top: none;
+            border-radius: 0 0 8px 8px;
+            padding: 16px;
+            box-shadow: 0 10px 28px rgba(16, 24, 40, 0.08);
+        }
+
+        .controls-grid {
+            display: grid;
+            grid-template-columns: minmax(300px, 410px) 1fr;
+            gap: 16px;
+            align-items: stretch;
+        }
+
+        .control-panel,
+        .result-panel {
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            background: #fff;
+            min-width: 0;
+        }
+
+        .panel-heading {
+            min-height: 44px;
+            padding: 10px 12px;
+            border-bottom: 1px solid var(--line);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .panel-heading strong {
+            font-size: 0.95rem;
+        }
+
+        .panel-body {
+            padding: 12px;
+        }
+
+        .mode-toggle {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .mode-toggle input {
+            position: absolute;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .mode-toggle label {
+            min-height: 38px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            color: var(--muted);
+            background: #f9fafb;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.9rem;
+            transition: all 0.18s ease;
+        }
+
+        .mode-toggle input:checked + label {
+            border-color: rgba(37, 99, 235, 0.5);
+            color: var(--blue);
+            background: rgba(37, 99, 235, 0.08);
+        }
+
+        .role-toggle-wrapper {
+            display: flex;
+            margin-bottom: 12px;
+        }
+
+        .role-toggle-wrapper input {
+            position: absolute;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .role-toggle-wrapper label {
+            min-height: 38px;
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            color: var(--muted);
+            background: #f9fafb;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.9rem;
+            transition: all 0.18s ease;
+        }
+
+        .role-toggle-wrapper input:checked + label {
+            border-color: rgba(37, 99, 235, 0.5);
+            color: var(--blue);
+            background: rgba(37, 99, 235, 0.08);
+        }
+
+        .status-line {
+            min-height: 34px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--muted);
+            font-size: 0.88rem;
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #98a2b3;
+            flex: 0 0 auto;
+        }
+
+        .status-ready .status-dot { background: var(--green); }
+        .status-busy .status-dot {
+            background: var(--amber);
+            animation: blink 1s infinite;
+        }
+        .status-error .status-dot { background: var(--red); }
+        .status-recording .status-dot {
+            background: var(--green);
+            box-shadow: 0 0 0 6px rgba(5, 150, 105, 0.12);
+            animation: pulse 1.2s infinite;
+        }
+
+        @keyframes blink {
+            50% { opacity: 0.45; }
+        }
+
+        @keyframes pulse {
+            50% { transform: scale(1.2); }
+        }
+
+        .volume-meter {
+            display: none;
+            height: 8px;
+            background: #eef2f7;
+            border-radius: 99px;
+            overflow: hidden;
+            margin-bottom: 12px;
+        }
+
+        .volume-fill {
+            width: 0;
+            height: 100%;
+            background: linear-gradient(90deg, #0891b2, var(--green));
+            transition: width 0.08s linear;
+        }
+
+        .advanced-toggle {
+            width: 100%;
+            min-height: 34px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            background: #f9fafb;
+            color: var(--ink);
+            padding: 6px 10px;
+            font-weight: 600;
+        }
+
+        .result-toolbar {
+            padding: 10px 12px;
+            border-bottom: 1px solid var(--line);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin: 0;
+        }
+
+        .actions .btn {
+            min-height: 36px;
+        }
+
+        .result-box {
+            width: 100%;
+            height: 390px;
+            min-height: 260px;
+            overflow: auto;
+            border: none;
+            padding: 14px;
+            color: #111827;
+            background:
+                linear-gradient(#ffffff, #ffffff) padding-box,
+                repeating-linear-gradient(180deg, transparent 0, transparent 31px, rgba(37, 99, 235, 0.08) 32px);
+            font-size: 1rem;
+            line-height: 1.8;
+            outline: none;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        .result-box:empty::before {
+            content: attr(data-placeholder);
+            color: #98a2b3;
+        }
+
+        .result-final {
+            color: #111827;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .result-interim {
+            color: #94a3b8;
+            font-weight: 500;
+            margin-bottom: 4px;
+        }
+
+        .result-meta {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            margin-right: 8px;
+            padding: 1px 6px;
+            border-radius: 4px;
+            background: #e2e8f0;
+            color: #475569;
+            font-size: 0.72rem;
+            vertical-align: middle;
+        }
+
+        .subheading {
+            min-height: 34px;
+            padding: 8px 12px;
+            border-bottom: 1px solid var(--line);
+            color: var(--muted);
+            font-weight: 700;
+            font-size: 0.84rem;
+            background: #f9fafb;
+        }
+
+        .form-label {
+            font-weight: 600;
+            font-size: 0.86rem;
+            margin-bottom: 4px;
+        }
+
+        .form-control,
+        .form-select {
+            border-radius: 6px;
+            border-color: var(--line);
+        }
+
+        .file-area,
+        .mic-area {
+            margin-bottom: 12px;
+        }
+
+        .progress {
+            height: 6px;
+            display: none;
+        }
+
+        @media (max-width: 920px) {
+            body {
+                padding: 10px;
+            }
+            .topbar {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+            .controls-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="rtasr-shell">
+        <div class="topbar">
+            <h1>实时语音转写</h1>
+            <span class="service-chip"><i class="fas fa-broadcast-tower"></i> 在线 WebSocket 实时转写调试台</span>
+        </div>
+
+        <ul class="nav nav-tabs service-tabs" id="serviceTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" id="standard-tab" data-bs-toggle="tab" data-bs-target="#standard-pane" type="button" role="tab">
+                    <i class="fas fa-microphone-alt"></i> 标准版
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="llm-tab" data-bs-toggle="tab" data-bs-target="#llm-pane" type="button" role="tab">
+                    <i class="fas fa-brain"></i> 大模型版本
+                </button>
+            </li>
+        </ul>
+
+        <div class="tab-content workbench" id="serviceTabContent">
+            <div class="tab-pane fade show active rtasr-panel" id="standard-pane" role="tabpanel" data-service="standard"></div>
+            <div class="tab-pane fade rtasr-panel" id="llm-pane" role="tabpanel" data-service="llm"></div>
+        </div>
+    </div>
+
+    <template id="rtasrPanelTemplate">
+        <div class="controls-grid">
+            <section class="control-panel">
+                <div class="panel-heading">
+                    <strong class="panel-title"></strong>
+                    <span class="badge text-bg-light service-badge"></span>
+                </div>
+                <div class="panel-body">
+                    <div class="mode-toggle">
+                        <div>
+                            <input type="radio" name="mode" value="realtime" checked>
+                            <label><i class="fas fa-microphone"></i> 实时录音</label>
+                        </div>
+                        <div>
+                            <input type="radio" name="mode" value="file">
+                            <label><i class="fas fa-file-audio"></i> 文件模拟流</label>
+                        </div>
+                    </div>
+
+                    <div class="role-toggle-wrapper mt-2">
+                        <input type="checkbox" class="role-display-toggle" id="role-toggle">
+                        <label for="role-toggle"><i class="fas fa-user"></i> 角色</label>
+                    </div>
+
+                    <div class="mic-area">
+                        <div class="status-line status-ready">
+                            <span class="status-dot"></span>
+                            <span class="status-text">准备就绪</span>
+                        </div>
+                        <div class="volume-meter">
+                            <div class="volume-fill"></div>
+                        </div>
+                    </div>
+
+                    <div class="file-area" style="display: none;">
+                        <label class="form-label">音频文件</label>
+                        <input class="form-control audio-file" type="file" accept="audio/*,.pcm,.wav,.mp3,.m4a,.flac,.aac,.ogg,.webm">
+                        <div class="form-text">非 PCM 文件会在浏览器端解码为 16k 单声道 16bit PCM 后按 1280 bytes 分片发送。</div>
+                        <div class="progress mt-2">
+                            <div class="progress-bar file-progress" role="progressbar" style="width: 0%"></div>
+                        </div>
+                    </div>
+
+                    <div class="row g-2 common-params"></div>
+
+                    <button class="advanced-toggle mt-3" type="button" data-bs-toggle="collapse">
+                        <span><i class="fas fa-sliders-h"></i> 高级参数</span>
+                        <i class="fas fa-chevron-down"></i>
+                    </button>
+                    <div class="collapse advanced-panel mt-2"></div>
+
+                    {% if show_global_api_config %}
+                    <button class="advanced-toggle mt-2 auth-toggle" type="button" data-bs-toggle="collapse">
+                        <span><i class="fas fa-key"></i> 鉴权覆盖</span>
+                        <i class="fas fa-chevron-down"></i>
+                    </button>
+                    <div class="collapse auth-panel mt-2"></div>
+                    {% endif %}
+                </div>
+            </section>
+
+            <section class="result-panel">
+                <div class="panel-heading">
+                    <strong>转写结果</strong>
+                    <span class="status-line status-ready result-status" style="min-height: auto;">
+                        <span class="status-dot"></span>
+                        <span class="status-text">准备就绪</span>
+                    </span>
+                </div>
+                <div class="result-toolbar">
+                    <div class="actions">
+                        <button type="button" class="btn btn-primary start-btn">
+                            <i class="fas fa-microphone"></i> 开始实时转写
+                        </button>
+                        <button type="button" class="btn btn-danger stop-btn" disabled>
+                            <i class="fas fa-stop"></i> 停止
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary clear-btn">
+                            <i class="fas fa-trash"></i> 清空
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary copy-btn">
+                            <i class="fas fa-copy"></i> 复制
+                        </button>
+                    </div>
+                </div>
+                <div class="subheading">当前转写结果</div>
+                <div class="result-box" contenteditable="true" spellcheck="false" data-placeholder="转写结果将在这里实时呈现"></div>
+            </section>
+        </div>
+    </template>
+
+    <script src="{{ url_for('static', filename='js/bootstrap.bundle.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/socket.io.min.js') }}"></script>
+    <script>
+        class RealtimeWorkbench {
+            constructor(panel) {
+                this.panel = panel;
+                this.service = panel.dataset.service;
+                this.mode = 'realtime';
+                this.socket = RealtimeWorkbench.sharedSocket || io({
+                    path: '/kfpt/socket.io',
+                    transports: ['polling'],
+                    upgrade: false
+                });
+                RealtimeWorkbench.sharedSocket = this.socket;
+                this.isRunning = false;
+                this.isConnected = false;
+                this.isFileProcessing = false;
+                this.finalResults = [];
+                this.interimResult = null;
+                this.audioContext = null;
+                this.mediaStream = null;
+                this.microphone = null;
+                this.processor = null;
+                this.analyser = null;
+                this.audioBuffer = [];
+                this.fileTimer = null;
+
+                this.render();
+                this.bindEvents();
+                this.bindSocket();
+                this.updateMode();
+            }
+
+            render() {
+                const template = document.getElementById('rtasrPanelTemplate');
+                this.panel.appendChild(template.content.cloneNode(true));
+                this.$ = selector => this.panel.querySelector(selector);
+                this.$$ = selector => [...this.panel.querySelectorAll(selector)];
+
+                this.$$('.mode-toggle input').forEach(input => {
+                    input.name = `${this.service}-mode`;
+                    input.id = `${this.service}-${input.value}`;
+                    input.nextElementSibling.setAttribute('for', input.id);
+                });
+                // 角色开关：模板渲染两次，需为每个 service 生成唯一 id，否则 label[for] 只关联第一个
+                const roleInput = this.$('.role-display-toggle');
+                if (roleInput) {
+                    roleInput.id = `${this.service}-role-toggle`;
+                    roleInput.nextElementSibling.setAttribute('for', roleInput.id);
+                }
+                this.$('.panel-title').textContent = this.service === 'standard' ? '实时转写标准版' : '实时转写大模型版本';
+                this.$('.service-badge').textContent = this.service === 'standard' ? 'rtasr' : 'rtasr-llm';
+                this.$('.advanced-toggle').setAttribute('data-bs-target', `#${this.service}-advanced`);
+                this.$('.advanced-panel').id = `${this.service}-advanced`;
+                // 鉴权区块仅在 SHOW_GLOBAL_API_CONFIG 开启时渲染，需判空
+                const authToggle = this.$('.auth-toggle');
+                const authPanel = this.$('.auth-panel');
+                if (authToggle) authToggle.setAttribute('data-bs-target', `#${this.service}-auth`);
+                if (authPanel) authPanel.id = `${this.service}-auth`;
+                this.renderParams();
+            }
+
+            renderParams() {
+                if (this.service === 'standard') {
+                    this.$('.common-params').innerHTML = `
+                        <div class="col-sm-6">
+                            <label class="form-label">语种 lang</label>
+                            <select class="form-select param-lang">
+                                <option value="cn" selected>中文 cn</option>
+                                <option value="en">英文 en</option>
+                                <option value="cn_cantonese">广东话 cn_cantonese</option>
+                            </select>
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label">远近场 vadMdn</label>
+                            <select class="form-select param-vad-mdn">
+                                <option value="1" selected>远场 1</option>
+                                <option value="2">近场 2</option>
+                            </select>
+                        </div>
+                    `;
+                    this.$('.advanced-panel').innerHTML = `
+                        <div class="row g-2">
+                            <div class="col-sm-6">
+                                <label class="form-label">垂直领域 pd</label>
+                                <select class="form-select param-pd">
+                                    <option value="" selected>通用</option>
+                                    <option value="court">法院 court</option>
+                                    <option value="edu">教育 edu</option>
+                                    <option value="finance">金融 finance</option>
+                                    <option value="medical">医疗 medical</option>
+                                    <option value="tech">科技 tech</option>
+                                </select>
+                            </div>
+                            <div class="col-sm-6">
+                                <label class="form-label">角色分离 roleType</label>
+                                <select class="form-select param-role-type">
+                                    <option value="0" selected>关闭 0</option>
+                                    <option value="2">开启 2</option>
+                                </select>
+                            </div>
+                            <div class="col-sm-6">
+                                <label class="form-label">标点 punc</label>
+                                <select class="form-select param-punc">
+                                    <option value="1" selected>显示标点</option>
+                                    <option value="0">过滤标点</option>
+                                </select>
+                            </div>
+                        </div>
+                    `;
+                    const stdAuthPanel = this.$('.auth-panel');
+                    if (stdAuthPanel) stdAuthPanel.innerHTML = `
+                        <div class="row g-2">
+                            <div class="col-12">
+                                <label class="form-label">APPID</label>
+                                <input class="form-control param-appid" type="text" autocomplete="off" placeholder="为空时使用首页全局配置或 .env">
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label">API Key</label>
+                                <input class="form-control param-api-key" type="text" autocomplete="off" placeholder="为空时使用首页全局配置或 .env">
+                            </div>
+                        </div>
+                    `;
+                    return;
+                }
+
+                this.$('.common-params').innerHTML = `
+                    <div class="col-sm-6">
+                        <label class="form-label">语种 lang</label>
+                        <select class="form-select param-lang">
+                            <option value="autodialect" selected>中英+方言 autodialect</option>
+                            <option value="autominor">小语种 autominor</option>
+                            <option value="cn">中文 cn</option>
+                            <option value="en">英文 en</option>
+                        </select>
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label">静默端点 eos</label>
+                        <input class="form-control param-eos" type="number" min="1000" max="10000" step="500" value="3000">
+                    </div>
+                `;
+                this.$('.advanced-panel').innerHTML = `
+                    <div class="row g-2">
+                        <div class="col-sm-6">
+                            <label class="form-label">领域 pd</label>
+                            <select class="form-select param-pd">
+                                <option value="" selected>通用</option>
+                                <option value="court">法庭 court</option>
+                                <option value="edu">教育 edu</option>
+                                <option value="finance">金融 finance</option>
+                                <option value="medical">医疗 medical</option>
+                                <option value="tech">科技 tech</option>
+                                <option value="gov">政府 gov</option>
+                                <option value="ecom">电商 ecom</option>
+                            </select>
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label">角色分离 role_type</label>
+                            <select class="form-select param-role-type">
+                                <option value="0" selected>关闭 0</option>
+                                <option value="2">开启 2</option>
+                            </select>
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label">远近场 eng_vad_mdn</label>
+                            <select class="form-select param-vad-mdn">
+                                <option value="1" selected>远场 1</option>
+                                <option value="2">近场 2</option>
+                            </select>
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label">标点 eng_punc</label>
+                            <select class="form-select param-punc">
+                                <option value="" selected>默认显示</option>
+                                <option value="0">过滤 0</option>
+                            </select>
+                        </div>
+                    </div>
+                `;
+                const llmAuthPanel = this.$('.auth-panel');
+                if (llmAuthPanel) llmAuthPanel.innerHTML = `
+                    <div class="row g-2">
+                        <div class="col-12">
+                            <label class="form-label">APPID</label>
+                            <input class="form-control param-appid" type="text" autocomplete="off" placeholder="为空时使用首页全局配置或 .env">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label">Access Key ID</label>
+                            <input class="form-control param-api-key" type="text" autocomplete="off" placeholder="为空时使用首页全局配置或 .env">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label">Access Key Secret</label>
+                            <input class="form-control param-api-secret" type="password" autocomplete="off" placeholder="为空时使用首页全局配置或 .env">
+                        </div>
+                    </div>
+                `;
+            }
+
+            bindEvents() {
+                this.$$('.mode-toggle input').forEach(input => {
+                    input.addEventListener('change', () => {
+                        if (!input.checked) return;
+                        if (this.isRunning) this.stop();
+                        this.mode = input.value;
+                        this.updateMode();
+                    });
+                });
+                // 角色开关切换时重新渲染结果
+                this.$('.role-display-toggle').addEventListener('change', () => {
+                    this.renderResults();
+                });
+                this.$('.start-btn').addEventListener('click', () => this.start());
+                this.$('.stop-btn').addEventListener('click', () => this.stop());
+                this.$('.clear-btn').addEventListener('click', () => {
+                    this.clearResults();
+                    this.setStatus('ready', '准备就绪');
+                });
+                this.$('.copy-btn').addEventListener('click', () => this.copyResult());
+
+                document.querySelectorAll('#serviceTabs button[data-bs-toggle="tab"]').forEach(tab => {
+                    tab.addEventListener('hide.bs.tab', event => {
+                        const target = event.target.getAttribute('data-bs-target');
+                        if (target && this.panel.matches(target) && this.isRunning) {
+                            this.stop();
+                        }
+                    });
+                });
+            }
+
+            bindSocket() {
+                if (this.service === 'standard') {
+                    this.socket.on('transcription_connected', () => {
+                        if (!this.isActivePanel()) return;
+                        this.handleConnected();
+                    });
+                    this.socket.on('transcription_result', data => {
+                        if (!this.isActivePanel()) return;
+                        this.handleStandardResult(data);
+                    });
+                    this.socket.on('transcription_error', data => {
+                        if (!this.isActivePanel()) return;
+                        this.handleError(data?.error || '转写失败');
+                    });
+                    this.socket.on('transcription_disconnected', () => {
+                        if (!this.isActivePanel()) return;
+                        this.handleDisconnected();
+                    });
+                    this.socket.on('transcription_stopped', () => {
+                        if (!this.isActivePanel()) return;
+                        this.handleStopped();
+                    });
+                    return;
+                }
+
+                this.socket.on('rtasr_llm_connected', () => {
+                    if (!this.isActivePanel()) return;
+                    this.handleConnected();
+                });
+                this.socket.on('rtasr_llm_result', data => {
+                    if (!this.isActivePanel()) return;
+                    this.handleLlmResult(data);
+                });
+                this.socket.on('rtasr_llm_error', data => {
+                    if (!this.isActivePanel()) return;
+                    this.handleError(data?.message || data?.error || '转写失败');
+                });
+                this.socket.on('rtasr_llm_disconnected', () => {
+                    if (!this.isActivePanel()) return;
+                    this.handleDisconnected();
+                });
+                this.socket.on('rtasr_llm_stopped', () => {
+                    if (!this.isActivePanel()) return;
+                    this.handleStopped();
+                });
+            }
+
+            isActivePanel() {
+                return this.panel.classList.contains('active');
+            }
+
+            updateMode() {
+                const isFile = this.mode === 'file';
+                this.$('.file-area').style.display = isFile ? 'block' : 'none';
+                this.$('.mic-area').style.display = isFile ? 'none' : 'block';
+                this.$('.start-btn').innerHTML = isFile
+                    ? '<i class="fas fa-file-audio"></i> 开始文件转写'
+                    : '<i class="fas fa-microphone"></i> 开始实时转写';
+            }
+
+            getGlobalCredentials() {
+                try {
+                    const doc = parent && parent.document ? parent.document : null;
+                    return {
+                        appid: doc?.getElementById('global_appid')?.value?.trim() || localStorage.getItem('global_appid') || '',
+                        apiKey: doc?.getElementById('global_api_key')?.value?.trim() || localStorage.getItem('global_api_key') || '',
+                        apiSecret: doc?.getElementById('global_api_secret')?.value?.trim() || localStorage.getItem('global_api_secret') || ''
+                    };
+                } catch (_error) {
+                    return {
+                        appid: localStorage.getItem('global_appid') || '',
+                        apiKey: localStorage.getItem('global_api_key') || '',
+                        apiSecret: localStorage.getItem('global_api_secret') || ''
+                    };
+                }
+            }
+
+            collectParams() {
+                const global = this.getGlobalCredentials();
+                const params = {
+                    lang: this.$('.param-lang')?.value || '',
+                    pd: this.$('.param-pd')?.value || '',
+                    appId: this.$('.param-appid')?.value.trim() || global.appid
+                };
+                if (this.service === 'standard') {
+                    params.vadMdn = this.$('.param-vad-mdn')?.value || '1';
+                    params.roleType = this.$('.param-role-type')?.value || '0';
+                    params.punc = this.$('.param-punc')?.value || '1';
+                    params.apiKey = this.$('.param-api-key')?.value.trim() || global.apiKey;
+                    return params;
+                }
+                params.role_type = this.$('.param-role-type')?.value || '0';
+                params.eng_vad_mdn = this.$('.param-vad-mdn')?.value || '1';
+                params.eng_punc = this.$('.param-punc')?.value || '';
+                params.eos = this.$('.param-eos')?.value.trim() || '3000';
+                params.accessKeyId = this.$('.param-api-key')?.value.trim() || global.apiKey;
+                params.accessKeySecret = this.$('.param-api-secret')?.value.trim() || global.apiSecret;
+                return params;
+            }
+
+            start() {
+                if (this.mode === 'file') {
+                    this.startFile();
+                } else {
+                    this.startRealtime();
+                }
+            }
+
+            async startRealtime() {
+                try {
+                    this.clearResults();
+                    this.setStatus('busy', '请求麦克风权限');
+                    const stream = await this.requestMicrophoneStream();
+                    this.mediaStream = stream;
+                    await this.setupAudio(stream);
+                    this.startSession();
+                } catch (error) {
+                    this.handleError(this.microphoneError(error));
+                }
+            }
+
+            async startFile() {
+                const file = this.$('.audio-file').files[0];
+                if (!file) {
+                    this.handleError('请选择音频文件');
+                    return;
+                }
+                try {
+                    this.clearResults();
+                    this.isFileProcessing = true;
+                    this.$('.progress').style.display = 'block';
+                    this.$('.file-progress').style.width = '0%';
+                    this.pendingFile = file;
+                    this.startSession();
+                } catch (error) {
+                    this.handleError(error.message);
+                }
+            }
+
+            startSession() {
+                const params = this.collectParams();
+                this.isRunning = true;
+                this.isConnected = false;
+                this.$('.start-btn').disabled = true;
+                this.$('.stop-btn').disabled = false;
+                this.setStatus('busy', '连接转写服务');
+                if (this.service === 'standard') {
+                    this.socket.emit('start_transcription', params);
+                } else {
+                    this.socket.emit('rtasr_llm_start', { params });
+                }
+            }
+
+            handleConnected() {
+                this.isConnected = true;
+                this.setStatus('recording', this.mode === 'file' ? '文件模拟流发送中' : '识别中');
+                if (this.mode === 'file' && this.pendingFile) {
+                    const file = this.pendingFile;
+                    this.pendingFile = null;
+                    this.streamFile(file);
+                }
+            }
+
+            handleDisconnected() {
+                this.isConnected = false;
+                if (!this.isRunning) return;
+                this.setStatus('ready', '连接已断开');
+            }
+
+            handleStopped() {
+                this.isConnected = false;
+                this.isRunning = false;
+                this.isFileProcessing = false;
+                this.resetButtons();
+                this.setStatus('ready', '已停止');
+            }
+
+            handleError(message) {
+                this.setStatus('error', message || '转写失败');
+                this.appendError(message || '转写失败');
+                this.stopLocalAudio();
+                this.isRunning = false;
+                this.isConnected = false;
+                this.isFileProcessing = false;
+                this.resetButtons();
+            }
+
+            async streamFile(file) {
+                try {
+                    const pcmBytes = await this.fileToPcmBytes(file);
+                    let offset = 0;
+                    const sendNext = () => {
+                        if (!this.isRunning || !this.isConnected || !this.isFileProcessing) return;
+                        if (offset >= pcmBytes.length) {
+                            this.stop();
+                            return;
+                        }
+                        const end = Math.min(offset + 1280, pcmBytes.length);
+                        this.emitAudio(pcmBytes.slice(offset, end));
+                        offset = end;
+                        this.$('.file-progress').style.width = `${Math.min(100, (offset / pcmBytes.length) * 100)}%`;
+                        this.fileTimer = setTimeout(sendNext, 40);
+                    };
+                    sendNext();
+                } catch (error) {
+                    this.handleError('文件处理失败: ' + error.message);
+                }
+            }
+
+            async fileToPcmBytes(file) {
+                const arrayBuffer = await file.arrayBuffer();
+                if (file.name.toLowerCase().endsWith('.pcm')) {
+                    return new Uint8Array(arrayBuffer);
+                }
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const audioBuffer = await ctx.decodeAudioData(arrayBuffer.slice(0));
+                const channel = audioBuffer.getChannelData(0);
+                const bytes = this.to16kPcm(channel, audioBuffer.sampleRate);
+                await ctx.close();
+                return bytes;
+            }
+
+            async setupAudio(stream) {
+                this.audioContext = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+                if (this.audioContext.state === 'suspended') {
+                    await this.audioContext.resume();
+                }
+                this.analyser = this.audioContext.createAnalyser();
+                this.analyser.fftSize = 256;
+                this.microphone = this.audioContext.createMediaStreamSource(stream);
+                this.processor = this.audioContext.createScriptProcessor(1024, 1, 1);
+                this.audioBuffer = [];
+
+                this.microphone.connect(this.analyser);
+                this.microphone.connect(this.processor);
+                this.processor.connect(this.audioContext.destination);
+
+                this.processor.onaudioprocess = event => {
+                    if (!this.isRunning || !this.isConnected) return;
+                    const input = event.inputBuffer.getChannelData(0);
+                    this.updateVolume(input);
+                    const pcm = this.to16kPcm(input, this.audioContext.sampleRate);
+                    this.audioBuffer.push(...pcm);
+                    while (this.audioBuffer.length >= 1280) {
+                        const chunk = new Uint8Array(this.audioBuffer.splice(0, 1280));
+                        this.emitAudio(chunk);
+                    }
+                };
+
+                this.$('.volume-meter').style.display = 'block';
+            }
+
+            to16kPcm(float32, sourceRate) {
+                const targetRate = 16000;
+                const ratio = sourceRate / targetRate;
+                const outputLength = Math.max(1, Math.round(float32.length / ratio));
+                const output = new Int16Array(outputLength);
+                for (let i = 0; i < outputLength; i++) {
+                    const sourceIndex = Math.min(float32.length - 1, Math.round(i * ratio));
+                    const sample = Math.max(-1, Math.min(1, float32[sourceIndex]));
+                    output[i] = sample < 0 ? sample * 0x8000 : sample * 0x7fff;
+                }
+                return new Uint8Array(output.buffer);
+            }
+
+            emitAudio(bytes) {
+                const payload = { audio: this.bytesToBase64(bytes) };
+                if (this.service === 'standard') {
+                    this.socket.emit('audio_data', {
+                        ...payload,
+                        format: 'pcm',
+                        sample_rate: 16000,
+                        channels: 1,
+                        bit_depth: 16
+                    });
+                } else {
+                    this.socket.emit('rtasr_llm_audio', payload);
+                }
+            }
+
+            bytesToBase64(bytes) {
+                let binary = '';
+                for (let i = 0; i < bytes.length; i++) {
+                    binary += String.fromCharCode(bytes[i]);
+                }
+                return btoa(binary);
+            }
+
+            requestMicrophoneStream() {
+                const audioOptions = {
+                    audio: {
+                        channelCount: { ideal: 1 },
+                        sampleRate: { ideal: 16000 },
+                        echoCancellation: false,
+                        noiseSuppression: false,
+                        autoGainControl: false
+                    }
+                };
+                if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                    return navigator.mediaDevices.getUserMedia(audioOptions);
+                }
+                return Promise.reject(new Error('当前访问环境不支持麦克风采集。请使用 HTTPS，或通过 localhost/127.0.0.1 访问本页面。'));
+            }
+
+            microphoneError(error) {
+                if (error.name === 'NotAllowedError') return '麦克风权限被拒绝';
+                if (error.name === 'NotFoundError') return '未找到麦克风设备';
+                if (error.name === 'NotReadableError') return '麦克风被占用';
+                return error.message || '麦克风不可用';
+            }
+
+            handleStandardResult(data) {
+                const text = data?.text || '';
+                if (!text) return;
+                if (data.is_final) {
+                    this.finalResults.push({ text });
+                    this.interimResult = null;
+                } else {
+                    this.interimResult = { text };
+                }
+                this.renderResults();
+            }
+
+            handleLlmResult(data) {
+                const text = data?.text || '';
+                if (!text) return;
+                const item = {
+                    text,
+                    language: data.language || '',
+                    role: data.role || '',
+                    bg: data.bg,
+                    ed: data.ed
+                };
+                if (data.type === 'final') {
+                    this.finalResults.push(item);
+                    this.interimResult = null;
+                } else {
+                    this.interimResult = item;
+                }
+                this.renderResults();
+            }
+
+            renderResults() {
+                const box = this.$('.result-box');
+                const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 24;
+                const html = [
+                    ...this.finalResults.map(item => this.resultItemHtml(item, false)),
+                    this.interimResult ? this.resultItemHtml(this.interimResult, true) : ''
+                ].join('');
+                box.innerHTML = html;
+                if (nearBottom) box.scrollTop = box.scrollHeight;
+            }
+
+            resultItemHtml(item, interim) {
+                let meta = '';
+                if (item.language) meta += `<span class="result-meta">${this.escapeHtml(item.language)}</span>`;
+                // 只在角色开关打开时显示角色标签
+                const showRole = this.$('.role-display-toggle').checked;
+                if (showRole && item.role) meta += `<span class="result-meta">角色${this.escapeHtml(item.role)}</span>`;
+                const cls = interim ? 'result-interim' : 'result-final';
+                return `<div class="${cls}">${meta}${this.escapeHtml(item.text || '')}</div>`;
+            }
+
+            appendError(message) {
+                const box = this.$('.result-box');
+                box.innerHTML += `<div class="text-danger">${this.escapeHtml(message)}</div>`;
+            }
+
+            clearResults() {
+                this.finalResults = [];
+                this.interimResult = null;
+                this.$('.result-box').innerHTML = '';
+            }
+
+            async copyResult() {
+                const text = this.$('.result-box').innerText.trim();
+                if (!text) return;
+                await navigator.clipboard.writeText(text);
+                const button = this.$('.copy-btn');
+                const old = button.innerHTML;
+                button.innerHTML = '<i class="fas fa-check"></i> 已复制';
+                setTimeout(() => { button.innerHTML = old; }, 1400);
+            }
+
+            stop() {
+                if (this.fileTimer) {
+                    clearTimeout(this.fileTimer);
+                    this.fileTimer = null;
+                }
+                if (this.audioBuffer && this.audioBuffer.length && this.isConnected) {
+                    this.emitAudio(new Uint8Array(this.audioBuffer));
+                    this.audioBuffer = [];
+                }
+                if (this.service === 'standard') {
+                    this.socket.emit('stop_transcription');
+                } else {
+                    this.socket.emit('rtasr_llm_stop');
+                }
+                this.stopLocalAudio();
+                this.isRunning = false;
+                this.isConnected = false;
+                this.isFileProcessing = false;
+                this.resetButtons();
+                this.setStatus('ready', '已停止');
+            }
+
+            stopLocalAudio() {
+                if (this.processor) {
+                    this.processor.disconnect();
+                    this.processor.onaudioprocess = null;
+                    this.processor = null;
+                }
+                if (this.microphone) {
+                    this.microphone.disconnect();
+                    this.microphone = null;
+                }
+                if (this.analyser) {
+                    this.analyser.disconnect();
+                    this.analyser = null;
+                }
+                if (this.audioContext) {
+                    this.audioContext.close();
+                    this.audioContext = null;
+                }
+                if (this.mediaStream) {
+                    this.mediaStream.getTracks().forEach(track => track.stop());
+                    this.mediaStream = null;
+                }
+                this.$('.volume-meter').style.display = 'none';
+                this.$('.volume-fill').style.width = '0';
+            }
+
+            updateVolume(inputData) {
+                let sum = 0;
+                for (let i = 0; i < inputData.length; i++) {
+                    sum += inputData[i] * inputData[i];
+                }
+                const rms = Math.sqrt(sum / inputData.length);
+                this.$('.volume-fill').style.width = `${Math.min(100, Math.round(rms * 420))}%`;
+            }
+
+            resetButtons() {
+                this.$('.start-btn').disabled = false;
+                this.$('.stop-btn').disabled = true;
+                this.$('.progress').style.display = 'none';
+                this.$('.file-progress').style.width = '0%';
+            }
+
+            setStatus(kind, text) {
+                const className = {
+                    ready: 'status-line status-ready',
+                    busy: 'status-line status-busy',
+                    recording: 'status-line status-recording',
+                    error: 'status-line status-error'
+                }[kind] || 'status-line';
+                [this.$('.mic-area .status-line'), this.$('.result-status')].forEach(el => {
+                    if (!el) return;
+                    el.className = el.classList.contains('result-status')
+                        ? `${className} result-status`
+                        : className;
+                    el.querySelector('.status-text').textContent = text;
+                });
+            }
+
+            escapeHtml(value) {
+                return String(value || '')
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            document.querySelectorAll('.rtasr-panel').forEach(panel => new RealtimeWorkbench(panel));
+        });
+    </script>
+</body>
+</html>

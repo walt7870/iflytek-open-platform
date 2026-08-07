@@ -1,0 +1,74 @@
+# 忽略虚拟环境文件夹
+venv/
+env/
+tmp/
+
+# 本地环境、凭证与代理配置（仅提交 .env.example）
+.env
+.env.*
+!.env.example
+.claude/
+.agents/**/.cache/
+doc/
+!doc/
+doc/*
+!doc/在线能力改造知识沉淀.md
+!doc/综合体验实施记录.md
+# 忽略构建文件夹
+build/
+dist/
+
+# 忽略编译生成的文件
+*.pyc
+**/__pycache__
+**/*.pyc
+__pycache__/
+
+# 忽略依赖文件夹
+node_modules/
+
+# 忽略系统文件
+.DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# 忽略临时文件
+*.tmp
+*.log
+*.swp
+*.swo
+*.swn
+*.zip
+*.tar.gz
+
+# 忽略 IDE 或编辑器生成的文件
+*.vscode/
+.vscode/
+.idea/
+*.iml
+*.ipynb_checkpoints/
+
+*.trae
+# 忽略用户配置文件
+*.
+# front: local engine URLs / keys (never commit)
+front/config.local.js
+
+front
+
+# 忽略 Playwright MCP 临时记录
+.playwright-mcp/
+
+# 本地部署与发布产物
+dep.sh
+dep.local.sh
+debug/
+*.pem
+*.key
+*.p12
+*.crt
+*.cer
+
+# 忽略 Superpowers 设计预览会话
+.superpowers/

@@ -1,0 +1,1387 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>极速交互</title>
+    <link href="{{ url_for('static', filename='css/bootstrap.min.css') }}" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/font-awesome.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/audio-preview-component.css') }}">
+    <style>
+        :root {
+            --primary-color: #4f46e5;
+            --primary-light: #6366f1;
+            --primary-dark: #3730a3;
+            --secondary-color: #06b6d4;
+            --accent-color: #10b981;
+            --accent-light: #34d399;
+            --warning-color: #f59e0b;
+            --danger-color: #ef4444;
+            --success-color: #10b981;
+            --light-bg: #f8fafc;
+            --card-bg: #ffffff;
+            --border-color: #e2e8f0;
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --text-muted: #94a3b8;
+        }
+        
+        body {
+            background: linear-gradient(135deg, var(--light-bg) 0%, #f1f5f9 100%);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 15px;
+            min-height: 100vh;
+        }
+        
+        .container-fluid {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        
+        .mode-selector {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+            border: 1px solid var(--border-color);
+        }
+        
+        .mode-buttons {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+        
+        .mode-btn {
+            padding: 15px 20px;
+            border: 2px solid var(--border-color);
+            border-radius: 10px;
+            background: var(--card-bg);
+            color: var(--text-primary);
+            font-weight: 600;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .mode-btn:hover {
+            border-color: var(--primary-color);
+            background: var(--primary-color);
+            color: white;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(79, 70, 229, 0.3);
+        }
+        
+        .mode-btn.active {
+            border-color: var(--primary-color);
+            background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%);
+            color: white;
+            box-shadow: 0 8px 25px rgba(79, 70, 229, 0.4);
+        }
+        
+        .mode-btn i {
+            font-size: 1.5rem;
+            margin-bottom: 8px;
+            display: block;
+        }
+        
+        .interaction-panel {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+            border: 1px solid var(--border-color);
+            margin-bottom: 20px;
+        }
+        
+        .input-section, .output-section {
+            background: var(--light-bg);
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+            border: 1px solid var(--border-color);
+        }
+        
+        .section-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .section-title i {
+            color: var(--primary-color);
+        }
+        
+        .upload-area {
+            border: 2px dashed var(--border-color);
+            border-radius: 10px;
+            padding: 30px;
+            text-align: center;
+            background: var(--card-bg);
+            transition: all 0.3s ease;
+            cursor: pointer;
+            margin-bottom: 15px;
+        }
+        
+        .upload-area:hover {
+            border-color: var(--primary-color);
+            background: rgba(79, 70, 229, 0.05);
+        }
+        
+        .upload-area.dragover {
+            border-color: var(--primary-color);
+            background: rgba(79, 70, 229, 0.1);
+        }
+        
+        .upload-icon {
+            font-size: 3rem;
+            color: var(--text-muted);
+            margin-bottom: 15px;
+        }
+        
+        .upload-text {
+            color: var(--text-secondary);
+            font-size: 1rem;
+            margin-bottom: 10px;
+        }
+        
+        .upload-hint {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+        
+        .control-buttons {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin: 20px 0;
+        }
+        
+        .btn {
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 0.95rem;
+            transition: all 0.3s ease;
+            border: none;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%);
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(79, 70, 229, 0.4);
+        }
+        
+        .btn-success {
+            background: linear-gradient(135deg, var(--success-color) 0%, #059669 100%);
+            color: white;
+        }
+        
+        .btn-success:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(16, 185, 129, 0.4);
+        }
+        
+        .btn-danger {
+            background: linear-gradient(135deg, var(--danger-color) 0%, #dc2626 100%);
+            color: white;
+        }
+        
+        .btn-danger:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(239, 68, 68, 0.4);
+        }
+        
+        .btn-secondary {
+            background: linear-gradient(135deg, #6b7280 0%, #4b5563 100%);
+            color: white;
+        }
+        
+        .btn-secondary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(107, 114, 128, 0.4);
+        }
+        
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none !important;
+            box-shadow: none !important;
+        }
+        
+        .realtime-controls {
+            display: none;
+            background: var(--card-bg);
+            border-radius: 10px;
+            padding: 20px;
+            border: 1px solid var(--border-color);
+            margin-top: 15px;
+        }
+        
+        .realtime-controls.show {
+            display: block;
+        }
+        
+        .mic-button {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            border: none;
+            background: linear-gradient(135deg, var(--danger-color) 0%, #dc2626 100%);
+            color: white;
+            font-size: 2rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .mic-button:hover {
+            transform: scale(1.1);
+            box-shadow: 0 8px 25px rgba(239, 68, 68, 0.4);
+        }
+        
+        .mic-button.recording {
+            background: linear-gradient(135deg, var(--success-color) 0%, #059669 100%);
+            animation: pulse 1.5s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+        
+        .status-indicator {
+            text-align: center;
+            margin-top: 15px;
+            font-weight: 600;
+        }
+        
+        .status-indicator.idle {
+            color: var(--text-muted);
+        }
+        
+        .status-indicator.recording {
+            color: var(--success-color);
+        }
+        
+        .status-indicator.processing {
+            color: var(--warning-color);
+        }
+        
+        .result-area {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 20px;
+            min-height: 200px;
+            margin-top: 15px;
+        }
+        
+        .result-content {
+            color: var(--text-primary);
+            line-height: 1.6;
+        }
+        
+        .loading-spinner {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+        
+        .loading-spinner.show {
+            display: block;
+        }
+        
+        .audio-player, .video-player {
+            width: 100%;
+            border-radius: 8px;
+            margin-top: 15px;
+        }
+        
+        .config-section {
+            background: var(--light-bg);
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 20px;
+            border: 1px solid var(--border-color);
+        }
+        
+        .form-control {
+            border-radius: 6px;
+            border: 1px solid var(--border-color);
+            padding: 8px 12px;
+            font-size: 0.9rem;
+        }
+        
+        .form-control:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 0.2rem rgba(79, 70, 229, 0.15);
+        }
+        
+        .form-label {
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 5px;
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid">
+        <!-- 模式选择器 -->
+        <div class="mode-selector">
+            <h5 class="mb-0" style="color: var(--text-primary); font-weight: 600;">
+                <i class="fas fa-bolt" style="color: var(--primary-color);"></i>
+                极速交互模式
+            </h5>
+            <p class="text-muted mb-3" style="font-size: 0.9rem;">选择输入和输出的媒体类型组合</p>
+            
+            <div class="mode-buttons">
+                <button class="mode-btn active" data-mode="a-a">
+                    <i class="fas fa-microphone"></i>
+                    <div>音频 → 音频</div>
+                    <small class="text-muted">A-A 模式</small>
+                </button>
+                <button class="mode-btn" data-mode="v-a" disabled style="opacity: 0.5; cursor: not-allowed;">
+                    <i class="fas fa-video"></i>
+                    <div>视频 → 音频</div>
+                    <small class="text-muted">V-A 模式 (暂未开放)</small>
+                </button>
+                <button class="mode-btn" data-mode="a-v" disabled style="opacity: 0.5; cursor: not-allowed;">
+                    <i class="fas fa-film"></i>
+                    <div>音频 → 视频</div>
+                    <small class="text-muted">A-V 模式 (暂未开放)</small>
+                </button>
+                <button class="mode-btn" data-mode="v-v" disabled style="opacity: 0.5; cursor: not-allowed;">
+                    <i class="fas fa-video"></i>
+                    <div>视频 → 视频</div>
+                    <small class="text-muted">V-V 模式 (暂未开放)</small>
+                </button>
+            </div>
+        </div>
+        
+        <!-- 模式参数配置 -->
+        <div class="config-section">
+            <div class="row">
+                <div class="col-md-6">
+                    <label for="interactMode" class="form-label">
+                        <i class="fas fa-cog"></i>
+                        交互模式
+                    </label>
+                    <select class="form-control" id="interactMode">
+                        <option value="oneshot" selected>单次交互 (oneshot)</option>
+                        <option value="continuous">连续交互 (continuous)</option>
+                        <option value="streaming">流式交互 (streaming)</option>
+                    </select>
+                    <small class="text-muted">选择与服务端交互的模式类型</small>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 交互面板 -->
+        <div class="interaction-panel">
+            <div class="row">
+                <!-- 输入区域 -->
+                <div class="col-md-6">
+                    <div class="input-section">
+                        <div class="section-title">
+                            <i class="fas fa-upload"></i>
+                            <span id="inputTitle">音频输入</span>
+                        </div>
+                        
+                        <!-- 文件上传区域 -->
+                        <div class="upload-area" id="uploadArea">
+                            <div class="upload-icon">
+                                <i class="fas fa-cloud-upload-alt" id="uploadIcon"></i>
+                            </div>
+                            <div class="upload-text" id="uploadText">点击或拖拽文件到此处上传</div>
+                            <div class="upload-hint" id="uploadHint">支持 WAV, MP3, PCM 格式，最大 50MB</div>
+                            <input type="file" id="fileInput" style="display: none;" accept="audio/*,video/*">
+                        </div>
+                        
+                        <!-- 实时录音控制 -->
+                        <div class="text-center">
+                            <button class="btn btn-secondary" id="toggleRealtimeBtn">
+                                <i class="fas fa-microphone"></i>
+                                切换到实时录音
+                            </button>
+                        </div>
+                        
+                        <!-- 实时录音区域 -->
+                        <div class="realtime-controls" id="realtimeControls">
+                            <div class="text-center">
+                                <button class="mic-button" id="micButton">
+                                    <i class="fas fa-microphone"></i>
+                                </button>
+                                <div class="status-indicator idle" id="statusIndicator">
+                                    点击开始录音
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- 预览区域 -->
+                        <div id="inputPreview"></div>
+                    </div>
+                </div>
+                
+                <!-- 输出区域 -->
+                <div class="col-md-6">
+                    <div class="output-section">
+                        <div class="section-title">
+                            <i class="fas fa-download"></i>
+                            <span id="outputTitle">音频输出</span>
+                        </div>
+                        
+                        <!-- 加载状态 -->
+                        <div class="loading-spinner" id="loadingSpinner">
+                            <div class="spinner-border text-primary" role="status">
+                                <span class="visually-hidden">处理中...</span>
+                            </div>
+                            <p class="mt-2 text-muted">正在处理，请稍候...</p>
+                        </div>
+                        
+                        <!-- 结果区域 -->
+                        <div class="result-area" id="resultArea">
+                            <div class="result-content" id="resultContent">
+                                <div class="text-center text-muted">
+                                    <i class="fas fa-info-circle"></i>
+                                    处理结果将在此显示
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 控制按钮 -->
+            <div class="control-buttons">
+                <button class="btn btn-primary" id="processBtn" disabled>
+                    <i class="fas fa-play"></i>
+                    开始处理
+                </button>
+                <button class="btn btn-danger" id="stopBtn" disabled>
+                    <i class="fas fa-stop"></i>
+                    停止处理
+                </button>
+                <button class="btn btn-secondary" id="clearBtn">
+                    <i class="fas fa-trash"></i>
+                    清空
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <script src="{{ url_for('static', filename='js/jquery-3.6.0.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/bootstrap.bundle.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/audio-preview-component.js') }}"></script>
+    <script>
+        class FastInteraction {
+            constructor() {
+                this.currentMode = 'a-a';
+                this.interactMode = 'oneshot';
+                this.isRealtime = false;
+                this.isRecording = false;
+                this.isProcessing = false;
+                this.mediaRecorder = null;
+                this.audioChunks = [];
+                this.websocket = null;
+                this.audioContext = null;
+                this.audioQueue = [];
+                this.selectionCounter = 0;
+                this.processingRunId = 0;
+                this.currentRunId = 0;
+                this.currentAudioUrl = null;
+                this.currentAudioEl = null;
+                
+                this.initializeElements();
+                this.bindEvents();
+                this.updateUI();
+            }
+            
+            // 安全将 ArrayBuffer 转 base64（分块拼接避免栈溢出）
+            static arrayBufferToBase64(buffer) {
+                const bytes = new Uint8Array(buffer);
+                const chunkSize = 0x2000; // 8KB
+                let binary = '';
+                for (let i = 0; i < bytes.length; i += chunkSize) {
+                    const sub = bytes.subarray(i, i + chunkSize);
+                    // 使用 apply 传递小块，避免单次参数过多
+                    binary += String.fromCharCode.apply(null, sub);
+                }
+                return btoa(binary);
+            }
+
+            // 将原始 PCM 数据包裹为 WAV（PCM 16kHz, mono, 16-bit LE）
+            static pcmToWavBlob(pcmUint8, sampleRate = 16000, numChannels = 1, bitsPerSample = 16) {
+                const blockAlign = numChannels * (bitsPerSample >> 3);
+                const byteRate = sampleRate * blockAlign;
+                const dataSize = pcmUint8.byteLength;
+                const buffer = new ArrayBuffer(44 + dataSize);
+                const view = new DataView(buffer);
+                let offset = 0;
+                // RIFF header
+                function writeString(str) {
+                    for (let i = 0; i < str.length; i++) {
+                        view.setUint8(offset + i, str.charCodeAt(i));
+                    }
+                    offset += str.length;
+                }
+                writeString('RIFF');
+                view.setUint32(offset, 36 + dataSize, true); offset += 4;
+                writeString('WAVE');
+                writeString('fmt ');
+                view.setUint32(offset, 16, true); offset += 4; // PCM chunk size
+                view.setUint16(offset, 1, true); offset += 2;  // PCM format
+                view.setUint16(offset, numChannels, true); offset += 2;
+                view.setUint32(offset, sampleRate, true); offset += 4;
+                view.setUint32(offset, byteRate, true); offset += 4;
+                view.setUint16(offset, blockAlign, true); offset += 2;
+                view.setUint16(offset, bitsPerSample, true); offset += 2;
+                writeString('data');
+                view.setUint32(offset, dataSize, true); offset += 4;
+                // PCM data
+                new Uint8Array(buffer, 44).set(pcmUint8);
+                return new Blob([buffer], { type: 'audio/wav' });
+            }
+
+            // 将任意音频（录音/上传）转为 16kHz mono 16-bit PCM，返回 Uint8Array
+            static async transcodeToPCM16Mono(fileOrBlob, targetSampleRate = 16000) {
+                const arrayBuffer = await fileOrBlob.arrayBuffer();
+                // 使用原采样率解码
+                const decodeCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const decoded = await decodeCtx.decodeAudioData(arrayBuffer.slice(0));
+                decodeCtx.close();
+                const duration = decoded.duration;
+                const channels = 1;
+                const length = Math.ceil(duration * targetSampleRate);
+                const offline = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(channels, length, targetSampleRate);
+                const source = offline.createBufferSource();
+                // 混合为单声道
+                let monoBuffer;
+                if (decoded.numberOfChannels === 1) {
+                    monoBuffer = decoded;
+                } else {
+                    const tmp = offline.createBuffer(1, decoded.length, decoded.sampleRate);
+                    const tmpData = tmp.getChannelData(0);
+                    const ch0 = decoded.getChannelData(0);
+                    const ch1 = decoded.getChannelData(1);
+                    const len = Math.min(ch0.length, ch1.length);
+                    for (let i = 0; i < len; i++) tmpData[i] = (ch0[i] + ch1[i]) * 0.5;
+                    monoBuffer = tmp;
+                }
+                source.buffer = monoBuffer;
+                source.connect(offline.destination);
+                source.start(0);
+                const rendered = await offline.startRendering();
+                const pcmFloat = rendered.getChannelData(0);
+                // float32 [-1,1] -> int16
+                const pcmInt16 = new Int16Array(rendered.length);
+                for (let i = 0; i < rendered.length; i++) {
+                    let s = Math.max(-1, Math.min(1, pcmFloat[i]));
+                    pcmInt16[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+                }
+                return new Uint8Array(pcmInt16.buffer);
+            }
+            
+            initializeElements() {
+                this.elements = {
+                    modeButtons: document.querySelectorAll('.mode-btn'),
+                    uploadArea: document.getElementById('uploadArea'),
+                    fileInput: document.getElementById('fileInput'),
+                    toggleRealtimeBtn: document.getElementById('toggleRealtimeBtn'),
+                    realtimeControls: document.getElementById('realtimeControls'),
+                    micButton: document.getElementById('micButton'),
+                    statusIndicator: document.getElementById('statusIndicator'),
+                    processBtn: document.getElementById('processBtn'),
+                    stopBtn: document.getElementById('stopBtn'),
+                    clearBtn: document.getElementById('clearBtn'),
+                    loadingSpinner: document.getElementById('loadingSpinner'),
+                    resultArea: document.getElementById('resultArea'),
+                    resultContent: document.getElementById('resultContent'),
+                    inputPreview: document.getElementById('inputPreview'),
+                    inputTitle: document.getElementById('inputTitle'),
+                    outputTitle: document.getElementById('outputTitle'),
+                    uploadIcon: document.getElementById('uploadIcon'),
+                    uploadText: document.getElementById('uploadText'),
+                    uploadHint: document.getElementById('uploadHint'),
+                    interactMode: document.getElementById('interactMode'),
+                    // 凭证输入已移除
+                };
+            }
+            
+            bindEvents() {
+                // 模式切换
+                this.elements.modeButtons.forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        if (btn.disabled) return;
+                        this.switchMode(btn.dataset.mode);
+                    });
+                });
+                
+                // 交互模式选择
+                this.elements.interactMode.addEventListener('change', (e) => {
+                    this.interactMode = e.target.value;
+                    console.log('交互模式已切换为:', this.interactMode);
+                });
+                
+                // 文件上传
+                this.elements.uploadArea.addEventListener('click', () => {
+                    this.elements.fileInput.click();
+                });
+                
+                this.elements.fileInput.addEventListener('change', (e) => {
+                    this.handleFileSelect(e.target.files[0]);
+                });
+                
+                // 拖拽上传
+                this.elements.uploadArea.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    this.elements.uploadArea.classList.add('dragover');
+                });
+                
+                this.elements.uploadArea.addEventListener('dragleave', () => {
+                    this.elements.uploadArea.classList.remove('dragover');
+                });
+                
+                this.elements.uploadArea.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    this.elements.uploadArea.classList.remove('dragover');
+                    this.handleFileSelect(e.dataTransfer.files[0]);
+                });
+                
+                // 实时录音切换
+                this.elements.toggleRealtimeBtn.addEventListener('click', () => {
+                    this.toggleRealtimeMode();
+                });
+                
+                // 麦克风按钮
+                this.elements.micButton.addEventListener('click', () => {
+                    this.toggleRecording();
+                });
+                
+                // 控制按钮
+                this.elements.processBtn.addEventListener('click', () => {
+                    console.log('处理按钮点击事件触发');
+                    this.startProcessing();
+                });
+                
+                this.elements.stopBtn.addEventListener('click', () => {
+                    console.log('停止按钮点击事件触发');
+                    this.stopProcessing();
+                });
+                
+                this.elements.clearBtn.addEventListener('click', () => {
+                    console.log('清空按钮点击事件触发');
+                    this.clearAll();
+                });
+            }
+            
+            switchMode(mode) {
+                this.currentMode = mode;
+                
+                // 更新按钮状态
+                this.elements.modeButtons.forEach(btn => {
+                    btn.classList.toggle('active', btn.dataset.mode === mode);
+                });
+                
+                this.updateUI();
+            }
+            
+            updateUI() {
+                const modeConfig = {
+                    'a-a': {
+                        inputTitle: '音频输入',
+                        outputTitle: '音频输出',
+                        uploadIcon: 'fas fa-microphone',
+                        uploadText: '点击或拖拽音频文件到此处上传',
+                        uploadHint: '支持 WAV, MP3, PCM 格式，最大 50MB',
+                        accept: 'audio/*'
+                    },
+                    'v-a': {
+                        inputTitle: '视频输入',
+                        outputTitle: '音频输出',
+                        uploadIcon: 'fas fa-video',
+                        uploadText: '点击或拖拽视频文件到此处上传',
+                        uploadHint: '支持 MP4, AVI, MOV 格式，最大 100MB',
+                        accept: 'video/*'
+                    },
+                    'a-v': {
+                        inputTitle: '音频输入',
+                        outputTitle: '视频输出',
+                        uploadIcon: 'fas fa-microphone',
+                        uploadText: '点击或拖拽音频文件到此处上传',
+                        uploadHint: '支持 WAV, MP3, PCM 格式，最大 50MB',
+                        accept: 'audio/*'
+                    },
+                    'v-v': {
+                        inputTitle: '视频输入',
+                        outputTitle: '视频输出',
+                        uploadIcon: 'fas fa-video',
+                        uploadText: '点击或拖拽视频文件到此处上传',
+                        uploadHint: '支持 MP4, AVI, MOV 格式，最大 100MB',
+                        accept: 'video/*'
+                    }
+                };
+                
+                const config = modeConfig[this.currentMode];
+                
+                this.elements.inputTitle.textContent = config.inputTitle;
+                this.elements.outputTitle.textContent = config.outputTitle;
+                this.elements.uploadIcon.className = config.uploadIcon;
+                this.elements.uploadText.textContent = config.uploadText;
+                this.elements.uploadHint.textContent = config.uploadHint;
+                this.elements.fileInput.accept = config.accept;
+            }
+            
+            toggleRealtimeMode() {
+                this.isRealtime = !this.isRealtime;
+                
+                if (this.isRealtime) {
+                    this.elements.realtimeControls.classList.add('show');
+                    this.elements.toggleRealtimeBtn.innerHTML = '<i class="fas fa-upload"></i> 切换到文件上传';
+                } else {
+                    this.elements.realtimeControls.classList.remove('show');
+                    this.elements.toggleRealtimeBtn.innerHTML = '<i class="fas fa-microphone"></i> 切换到实时录音';
+                    this.stopRecording();
+                }
+            }
+            
+            async toggleRecording() {
+                if (this.isRecording) {
+                    this.stopRecording();
+                } else {
+                    await this.startRecording();
+                }
+            }
+            
+            async startRecording() {
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ 
+                        audio: true,
+                        video: this.currentMode.startsWith('v')
+                    });
+                    
+                    this.mediaRecorder = new MediaRecorder(stream);
+                    this.audioChunks = [];
+                    
+                    this.mediaRecorder.ondataavailable = (event) => {
+                        this.audioChunks.push(event.data);
+                    };
+                    
+                    this.mediaRecorder.onstop = () => {
+                        const blob = new Blob(this.audioChunks, { type: 'audio/wav' });
+                        this.handleFileSelect(blob, 'recording.wav');
+                        // 录音结束后自动开始处理，放到微任务队列，避免竞态
+                        Promise.resolve().then(() => {
+                            try {
+                                this.startProcessing();
+                            } catch (e) {
+                                console.warn('自动开始处理失败:', e);
+                            }
+                        });
+                    };
+                    
+                    this.mediaRecorder.start();
+                    this.isRecording = true;
+                    
+                    this.elements.micButton.classList.add('recording');
+                    this.elements.statusIndicator.textContent = '正在录音...';
+                    this.elements.statusIndicator.className = 'status-indicator recording';
+                    
+                } catch (error) {
+                    console.error('录音失败:', error);
+                    alert('无法访问麦克风，请检查权限设置');
+                }
+            }
+            
+            stopRecording() {
+                if (this.mediaRecorder && this.isRecording) {
+                    this.mediaRecorder.stop();
+                    this.mediaRecorder.stream.getTracks().forEach(track => track.stop());
+                    this.isRecording = false;
+                    
+                    this.elements.micButton.classList.remove('recording');
+                    this.elements.statusIndicator.textContent = '录音完成';
+                    this.elements.statusIndicator.className = 'status-indicator idle';
+                }
+            }
+            
+            handleFileSelect(file, filename = null) {
+                console.log('文件选择事件触发:', file);
+                
+                if (!file) {
+                    console.log('没有选择文件');
+                    return;
+                }
+                
+                const name = filename || file.name;
+                const size = (file.size / 1024 / 1024).toFixed(2);
+                
+                console.log('文件信息:', { name, size, type: file.type });
+                
+                // 创建预览
+                this.createPreview(file, name, size);
+                
+                // 启用处理按钮
+                this.elements.processBtn.disabled = false;
+                console.log('处理按钮已启用');
+                
+                this.selectedFile = file;
+                this.selectionCounter += 1;
+                this.selectedFileTag = `${Date.now()}_${this.selectionCounter}`;
+                console.log('已设置选中文件: tag=', this.selectedFileTag, 'name=', file.name || filename, 'size=', file.size);
+            }
+            
+            createPreview(file, name, size) {
+                const isVideo = this.currentMode.startsWith('v');
+                const element = isVideo ? 'video' : 'audio';
+                
+                const preview = `
+                    <div class="mt-3 p-3 border rounded" style="background: var(--card-bg);">
+                        <div class="d-flex align-items-center mb-2">
+                            <i class="fas fa-${isVideo ? 'video' : 'music'} me-2" style="color: var(--primary-color);"></i>
+                            <strong>${name}</strong>
+                            <span class="badge bg-secondary ms-2">${size} MB</span>
+                        </div>
+                        <${element} controls class="${element}-player">
+                            <source src="${URL.createObjectURL(file)}" type="${file.type}">
+                            您的浏览器不支持${isVideo ? '视频' : '音频'}播放。
+                        </${element}>
+                    </div>
+                `;
+                
+                this.elements.inputPreview.innerHTML = preview;
+            }
+            
+            async startProcessing() {
+                console.log('开始处理按钮被点击');
+                
+                if (!this.selectedFile) {
+                    alert('请先选择文件或录音');
+                    return;
+                }
+                
+                console.log('选中的文件:', this.selectedFile);
+                
+                this.isProcessing = true;
+                // 开启新一轮处理，递增run id，并重置与结果相关的状态
+                this.processingRunId += 1;
+                this.currentRunId = this.processingRunId;
+                this.audioQueue = [];
+                if (this.currentAudioEl) {
+                    try { this.currentAudioEl.pause(); } catch {}
+                }
+                if (this.currentAudioUrl) {
+                    try { URL.revokeObjectURL(this.currentAudioUrl); } catch {}
+                }
+                this.currentAudioUrl = null;
+                this.currentAudioEl = null;
+                this.elements.processBtn.disabled = true;
+                this.elements.stopBtn.disabled = false;
+                this.elements.loadingSpinner.classList.add('show');
+                // 清理旧结果区域内容，避免残留旧音频
+                this.elements.resultContent.innerHTML = `
+                    <div class="text-center text-muted">
+                        <i class="fas fa-info-circle"></i>
+                        处理中...
+                    </div>
+                `;
+                this.elements.resultArea.style.display = 'block';
+                
+                try {
+                    console.log('开始处理文件');
+                    
+                    // 先连接服务
+                    await this.connectToService();
+                    
+                    // 处理文件
+                    await this.processFile();
+                    
+                } catch (error) {
+                    console.error('处理失败:', error);
+                    this.showError('处理失败: ' + error.message);
+                    this.stopProcessing();
+                }
+            }
+            
+            async connectToService() {
+                const response = await fetch('/kfpt/api/fast-interaction/connect', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+                
+                // 更稳健地解析响应，避免大型对象导致的问题
+                const rawText = await response.text();
+                let result;
+                try {
+                    result = JSON.parse(rawText);
+                } catch (e) {
+                    // 无法解析为JSON，直接显示原文本（截断）
+                    const preview = rawText && rawText.length > 2000 ? rawText.slice(0, 2000) + '... [truncated]' : rawText;
+                    this.updateResult('服务端原始响应:');
+                    const pre = document.createElement('pre');
+                    pre.style.whiteSpace = 'pre-wrap';
+                    pre.style.background = 'var(--card-bg)';
+                    pre.style.border = '1px solid var(--border-color)';
+                    pre.style.borderRadius = '8px';
+                    pre.style.padding = '12px';
+                    pre.textContent = preview || '(empty)';
+                    this.elements.resultContent.appendChild(pre);
+                    this.stopProcessing();
+                    return;
+                }
+                if (!result.success) {
+                    throw new Error(result.message);
+                }
+                
+                console.log('服务连接成功:', result);
+            }
+            
+            async processFile() {
+                console.log('processFile: start base64 conversion');
+                // 将音频统一转码为 16kHz mono 16-bit PCM 再发送
+                let base64Data;
+                if (this.selectedFile && this.selectedFile.type && this.selectedFile.type.startsWith('audio')) {
+                    const pcmBytes = await FastInteraction.transcodeToPCM16Mono(this.selectedFile, 16000);
+                    base64Data = FastInteraction.arrayBufferToBase64(pcmBytes.buffer);
+                } else {
+                    const buffer = await this.selectedFile.arrayBuffer();
+                    base64Data = FastInteraction.arrayBufferToBase64(buffer);
+                }
+                console.log('processFile: base64 ready, length=', base64Data.length);
+                
+                const response = await fetch('/kfpt/api/fast-interaction/process', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        mode: this.currentMode.toUpperCase(),
+                        interact_mode: this.interactMode,
+                        content: base64Data,
+                        content_type: this.selectedFile.type.startsWith('video') ? 'video' : 'audio'
+                    })
+                });
+                console.log('processFile: response received, status=', response.status);
+                const rawText = await response.text();
+                let result;
+                try {
+                    result = JSON.parse(rawText);
+                } catch (e) {
+                    console.warn('processFile: response not JSON, length=', rawText?.length);
+                    throw new Error('服务端返回非JSON响应');
+                }
+                if (!result.success) {
+                    throw new Error(result.message);
+                }
+                
+                console.log('处理请求返回:', result);
+                if (result.data) {
+                    // 若这不是最新一轮处理的结果，直接忽略
+                    const myRun = this.currentRunId;
+                    if (myRun !== this.processingRunId) {
+                        console.warn('忽略过期结果: myRun=', myRun, 'latest=', this.processingRunId);
+                        return;
+                    }
+                    this.updateResult('处理完成');
+                    
+                    // 如果服务端聚合了音频，封装为 WAV 并渲染播放器
+                    if (result.data.audio_base64) {
+                        const pcmBase64 = result.data.audio_base64;
+                        const byteCharacters = atob(pcmBase64);
+                        const bytes = new Uint8Array(byteCharacters.length);
+                        for (let i = 0; i < byteCharacters.length; i++) {
+                            bytes[i] = byteCharacters.charCodeAt(i);
+                        }
+                        const wavBlob = FastInteraction.pcmToWavBlob(bytes, 16000, 1, 16);
+                        const url = URL.createObjectURL(wavBlob);
+                        const audio = document.createElement('audio');
+                        audio.controls = true;
+                        audio.className = 'audio-player';
+                        audio.src = url;
+                        audio.playsInline = true;
+                        this.currentAudioUrl = url;
+                        this.currentAudioEl = audio;
+                        const wrap = document.createElement('div');
+                        wrap.className = 'mt-3 p-3 border rounded';
+                        wrap.style.backgroundColor = 'var(--card-bg)';
+                        wrap.innerHTML = `
+                            <div class="d-flex align-items-center mb-2">
+                                <i class="fas fa-volume-up me-2" style="color: var(--success-color);"></i>
+                                <strong>生成的音频</strong>
+                                <span class="badge bg-success ms-2">可播放</span>
+                            </div>
+                        `;
+                        wrap.appendChild(audio);
+                        this.elements.resultContent.appendChild(wrap);
+                        // 自动播放
+                        setTimeout(() => {
+                            // 仅在该轮仍是最新时才播放
+                            if (this.currentRunId === this.processingRunId && this.currentAudioEl === audio) {
+                                audio.play().catch(err => {
+                                    // 尝试静音自动播放后再恢复
+                                    try {
+                                        audio.muted = true;
+                                        audio.play().then(() => {
+                                            setTimeout(() => { audio.muted = false; }, 200);
+                                        }).catch(() => {});
+                                    } catch {}
+                                });
+                            }
+                        }, 0);
+                    }
+                    
+                    // 页面不再展示上游 header JSON
+                    this.stopProcessing();
+                } else {
+                    this.updateResult('请求已发送，正在等待服务端处理...');
+                }
+            }
+            
+            async connectWebSocket() {
+                const appId = this.elements.appId.value;
+                const apiKey = this.elements.apiKey.value;
+                const apiSecret = this.elements.apiSecret.value;
+                
+                if (!appId || !apiKey || !apiSecret) {
+                    throw new Error('请填写完整的API配置信息');
+                }
+                
+                const wsUrl = await this.buildWebSocketUrl(appId, apiKey, apiSecret);
+                
+                return new Promise((resolve, reject) => {
+                    this.websocket = new WebSocket(wsUrl);
+                    
+                    this.websocket.onopen = () => {
+                        console.log('WebSocket连接已建立');
+                        resolve();
+                    };
+                    
+                    this.websocket.onmessage = (event) => {
+                        this.handleWebSocketMessage(event.data);
+                    };
+                    
+                    this.websocket.onerror = (error) => {
+                        console.error('WebSocket错误:', error);
+                        reject(new Error('WebSocket连接失败'));
+                    };
+                    
+                    this.websocket.onclose = () => {
+                        console.log('WebSocket连接已关闭');
+                    };
+                });
+            }
+            
+            async buildWebSocketUrl(appId, apiKey, apiSecret) {
+                const baseUrl = 'wss://sparkos.xfyun.cn/v1/openapi/chat';
+                const host = 'sparkos.xfyun.cn';
+                const path = '/v1/openapi/chat';
+                const method = 'GET';
+                
+                const now = new Date();
+                const date = now.toUTCString();
+                
+                const signatureOrigin = `host: ${host}\ndate: ${date}\n${method} ${path} HTTP/1.1`;
+                
+                // 使用Web Crypto API计算HMAC-SHA256
+                const encoder = new TextEncoder();
+                const keyData = encoder.encode(apiSecret);
+                const messageData = encoder.encode(signatureOrigin);
+                
+                const cryptoKey = await crypto.subtle.importKey(
+                    'raw',
+                    keyData,
+                    { name: 'HMAC', hash: 'SHA-256' },
+                    false,
+                    ['sign']
+                );
+                
+                const signature = await crypto.subtle.sign('HMAC', cryptoKey, messageData);
+                const signatureBase64 = FastInteraction.arrayBufferToBase64(signature);
+                
+                const authorizationOrigin = `api_key="${apiKey}", algorithm="hmac-sha256", headers="host date request-line", signature="${signatureBase64}"`;
+                const authorization = btoa(authorizationOrigin);
+                
+                const params = new URLSearchParams({
+                    host: host,
+                    date: date,
+                    authorization: authorization
+                });
+                
+                return `${baseUrl}?${params.toString()}`;
+            }
+            
+            async sendAudioData() {
+                const arrayBuffer = await this.selectedFile.arrayBuffer();
+                const chunkSize = 1280;
+                let offset = 0;
+                let count = 0;
+                
+                const sendChunk = () => {
+                    if (offset >= arrayBuffer.byteLength || !this.isProcessing) {
+                        return;
+                    }
+                    
+                    const chunk = arrayBuffer.slice(offset, offset + chunkSize);
+                    const base64Data = FastInteraction.arrayBufferToBase64(chunk);
+                    
+                    let status = 0;
+                    if (count === 0) {
+                        status = 0; // 首帧
+                    } else if (offset + chunkSize >= arrayBuffer.byteLength) {
+                        status = 2; // 尾帧
+                    } else {
+                        status = 1; // 中间帧
+                    }
+                    
+                    const message = {
+                        header: {
+                            app_id: this.elements.appId.value,
+                            uid: "web_user_" + Date.now(),
+                            status: status,
+                            stmid: "1",
+                            scene: "main_box",
+                            "msc.lat": 19.65309164062,
+                            "msc.lng": 109.259056086,
+                            ver_type: "web_demo",
+                            os_sys: "web",
+                            interact_mode: "oneshot"
+                        },
+                        parameter: {
+                            iat: {
+                                iat: {
+                                    encoding: "utf8",
+                                    compress: "raw",
+                                    format: "json"
+                                }
+                            },
+                            nlp: {
+                                nlp: {
+                                    encoding: "utf8",
+                                    compress: "raw",
+                                    format: "json"
+                                },
+                                new_session: "global"
+                            },
+                            tts: {
+                                vcn: "x5_lingfeiyi_flow",
+                                speed: 50,
+                                volume: 50,
+                                pitch: 50,
+                                tts: {
+                                    encoding: "raw",
+                                    sample_rate: 16000,
+                                    channels: 1,
+                                    bit_depth: 16,
+                                    frame_size: 0
+                                }
+                            }
+                        },
+                        payload: {
+                            audio: {
+                                status: status,
+                                audio: base64Data,
+                                encoding: "raw",
+                                sample_rate: 16000,
+                                channels: 1,
+                                bit_depth: 16,
+                                frame_size: 0
+                            }
+                        }
+                    };
+                    
+                    this.websocket.send(JSON.stringify(message));
+                    
+                    offset += chunkSize;
+                    count++;
+                    
+                    // 继续发送下一块
+                    setTimeout(sendChunk, 40); // 40ms间隔
+                };
+                
+                sendChunk();
+            }
+            
+            handleWebSocketMessage(data) {
+                try {
+                    const result = JSON.parse(data);
+                    console.log('收到消息:', result);
+                    
+                    if (result.payload) {
+                        // 处理识别结果
+                        if (result.payload.iat) {
+                            const text = atob(result.payload.iat.text);
+                            this.updateResult('识别结果: ' + text);
+                        }
+                        
+                        // 处理NLP结果
+                        if (result.payload.nlp) {
+                            const nlpText = atob(result.payload.nlp.text);
+                            this.updateResult('NLP结果: ' + nlpText);
+                        }
+                        
+                        // 处理TTS音频
+                        if (result.payload.tts) {
+                            if (result.payload.tts.audio) {
+                                const audioData = atob(result.payload.tts.audio);
+                                this.audioQueue.push(audioData);
+                            }
+                            
+                            if (result.payload.tts.status === 2) {
+                                // TTS完成，播放音频
+                                this.playGeneratedAudio();
+                                this.stopProcessing();
+                            }
+                        }
+                    }
+                } catch (error) {
+                    console.error('解析消息失败:', error);
+                }
+            }
+            
+            updateResult(text) {
+                const resultDiv = document.createElement('div');
+                resultDiv.className = 'mb-2 p-2 border-start border-primary border-3';
+                resultDiv.style.backgroundColor = 'rgba(79, 70, 229, 0.05)';
+                resultDiv.textContent = text;
+                
+                this.elements.resultContent.appendChild(resultDiv);
+                this.elements.resultArea.style.display = 'block';
+            }
+            
+            async playGeneratedAudio() {
+                if (this.audioQueue.length === 0) return;
+                
+                try {
+                    // 合并所有音频数据
+                    const totalLength = this.audioQueue.reduce((sum, chunk) => sum + chunk.length, 0);
+                    const combinedArray = new Uint8Array(totalLength);
+                    let offset = 0;
+                    
+                    for (const chunk of this.audioQueue) {
+                        const uint8Array = new Uint8Array(chunk.length);
+                        for (let i = 0; i < chunk.length; i++) {
+                            uint8Array[i] = chunk.charCodeAt(i);
+                        }
+                        combinedArray.set(uint8Array, offset);
+                        offset += chunk.length;
+                    }
+                    
+                    // 创建音频播放器
+                    const audioBlob = new Blob([combinedArray], { type: 'audio/pcm' });
+                    const audioUrl = URL.createObjectURL(audioBlob);
+                    
+                    const audioPlayer = document.createElement('audio');
+                    audioPlayer.controls = true;
+                    audioPlayer.className = 'audio-player';
+                    audioPlayer.src = audioUrl;
+                    
+                    const playerContainer = document.createElement('div');
+                    playerContainer.className = 'mt-3 p-3 border rounded';
+                    playerContainer.style.backgroundColor = 'var(--card-bg)';
+                    playerContainer.innerHTML = `
+                        <div class="d-flex align-items-center mb-2">
+                            <i class="fas fa-volume-up me-2" style="color: var(--success-color);"></i>
+                            <strong>生成的音频</strong>
+                            <span class="badge bg-success ms-2">已完成</span>
+                        </div>
+                    `;
+                    playerContainer.appendChild(audioPlayer);
+                    
+                    this.elements.resultContent.appendChild(playerContainer);
+                    
+                    // 自动播放
+                    audioPlayer.play().catch(e => {
+                        console.log('自动播放失败，需要用户交互:', e);
+                    });
+                    
+                } catch (error) {
+                    console.error('播放音频失败:', error);
+                    this.showError('音频播放失败: ' + error.message);
+                }
+            }
+            
+            stopProcessing() {
+                this.isProcessing = false;
+                this.elements.processBtn.disabled = false;
+                this.elements.stopBtn.disabled = true;
+                this.elements.loadingSpinner.classList.remove('show');
+                
+                if (this.websocket) {
+                    this.websocket.close();
+                    this.websocket = null;
+                }
+            }
+            
+            clearAll() {
+                this.stopProcessing();
+                this.stopRecording();
+                
+                this.selectedFile = null;
+                this.audioQueue = [];
+                
+                this.elements.inputPreview.innerHTML = '';
+                this.elements.resultContent.innerHTML = `
+                    <div class="text-center text-muted">
+                        <i class="fas fa-info-circle"></i>
+                        处理结果将在此显示
+                    </div>
+                `;
+                this.elements.resultArea.style.display = 'block';
+                this.elements.processBtn.disabled = true;
+                
+                this.elements.statusIndicator.textContent = '点击开始录音';
+                this.elements.statusIndicator.className = 'status-indicator idle';
+            }
+            
+            showError(message) {
+                const errorDiv = document.createElement('div');
+                errorDiv.className = 'alert alert-danger';
+                errorDiv.innerHTML = `
+                    <i class="fas fa-exclamation-triangle me-2"></i>
+                    ${message}
+                `;
+                
+                this.elements.resultContent.innerHTML = '';
+                this.elements.resultContent.appendChild(errorDiv);
+                this.elements.resultArea.style.display = 'block';
+            }
+        }
+        
+        // 初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            console.log('DOM加载完成，开始初始化FastInteraction');
+            try {
+                const fastInteraction = new FastInteraction();
+                console.log('FastInteraction初始化成功:', fastInteraction);
+            } catch (error) {
+                console.error('FastInteraction初始化失败:', error);
+            }
+        });
+    </script>
+</body>
+</html>

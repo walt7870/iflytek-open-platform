@@ -1,0 +1,1622 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>非实时转写 - 私有化引擎能力</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            min-height: calc(100vh - 40px);
+        }
+
+        .left-panel {
+            padding: 30px;
+            background: #fafbfc;
+            border-right: 1px solid #e1e8ed;
+            overflow-y: auto;
+        }
+
+        .right-panel {
+            padding: 30px;
+            background: white;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            color: #1a202c;
+            font-size: 28px;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+
+        .header p {
+            color: #718096;
+            font-size: 16px;
+        }
+
+        .section {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            margin-bottom: 25px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+            border: 1px solid #e2e8f0;
+        }
+
+        .section-title {
+            color: #2d3748;
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+        }
+
+        .section-title::before {
+            content: '';
+            width: 4px;
+            height: 20px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            border-radius: 2px;
+            margin-right: 12px;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .form-group label {
+            color: #4a5568;
+            font-weight: 500;
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            padding: 12px 16px;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: all 0.3s ease;
+            background: white;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .form-group textarea {
+            resize: vertical;
+            min-height: 80px;
+        }
+
+        .connection-info {
+            background: #f0f9ff;
+            border: 1px solid #0ea5e9;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 15px 0;
+        }
+
+        .connection-info p {
+            margin: 0;
+            color: #0c4a6e;
+            font-size: 14px;
+        }
+
+        .connection-info span {
+            font-family: monospace;
+            background: #e0f2fe;
+            padding: 2px 6px;
+            border-radius: 4px;
+            color: #0369a1;
+        }
+
+        .audio-source-toggle {
+            display: flex;
+            background: #f7fafc;
+            border-radius: 8px;
+            padding: 4px;
+            margin-bottom: 15px;
+        }
+
+        .audio-source-toggle button {
+            flex: 1;
+            padding: 10px 16px;
+            border: none;
+            background: transparent;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            color: #718096;
+        }
+
+        .audio-source-toggle button.active {
+            background: white;
+            color: #667eea;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .file-upload-area {
+            border: 2px dashed #cbd5e0;
+            border-radius: 12px;
+            padding: 40px 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: #fafbfc;
+        }
+
+        .file-upload-area:hover {
+            border-color: #667eea;
+            background: #f7fafc;
+        }
+
+        .file-upload-area.dragover {
+            border-color: #667eea;
+            background: #edf2f7;
+        }
+
+        .file-upload-area.has-file {
+            border-color: #48bb78;
+            background: #f0fff4;
+            color: #2f855a;
+        }
+
+        .file-upload-area input[type="file"] {
+            display: none;
+        }
+
+        .actions {
+            display: flex;
+            gap: 15px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+
+        .button {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            text-decoration: none;
+        }
+
+        .button-primary {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+        }
+
+        .button-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.3);
+        }
+
+        .button-secondary {
+            background: #e2e8f0;
+            color: #4a5568;
+        }
+
+        .button-secondary:hover {
+            background: #cbd5e0;
+        }
+
+        .button-danger {
+            background: #fed7d7;
+            color: #c53030;
+        }
+
+        .button-danger:hover {
+            background: #feb2b2;
+        }
+
+        .button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+            color: #667eea;
+        }
+
+        .loading.show {
+            display: block;
+        }
+
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .result-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .result-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #e2e8f0;
+        }
+
+        .result-header h2 {
+            color: #2d3748;
+            font-size: 20px;
+            font-weight: 600;
+        }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 500;
+            text-transform: uppercase;
+        }
+
+        .status-idle {
+            background: #f7fafc;
+            color: #718096;
+        }
+
+        .status-processing {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .status-success {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .status-error {
+            background: #fef2f2;
+            color: #dc2626;
+        }
+
+        .result-content {
+            flex: 1;
+            background: #f8fafc;
+            border-radius: 12px;
+            padding: 20px;
+            overflow-y: auto;
+            border: 1px solid #e2e8f0;
+        }
+
+        .result-item {
+            background: white;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 15px;
+            border-left: 4px solid #667eea;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+
+        .result-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .result-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            font-size: 12px;
+            color: #718096;
+        }
+
+        .result-text {
+            color: #2d3748;
+            font-size: 16px;
+            line-height: 1.6;
+            word-break: break-all;
+        }
+
+        .result-details {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid #e2e8f0;
+        }
+
+        .result-details-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 10px;
+        }
+
+        .result-detail-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 5px 0;
+        }
+
+        .result-detail-label {
+            font-weight: 500;
+            color: #4a5568;
+        }
+
+        .result-detail-value {
+            font-family: monospace;
+            color: #2d3748;
+            font-size: 12px;
+        }
+
+        .result-section {
+            margin-bottom: 20px;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .result-section-header {
+            background: #f9fafb;
+            padding: 12px 16px;
+            border-bottom: 1px solid #e5e7eb;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .result-section-header h4 {
+            margin: 0;
+            font-size: 14px;
+            font-weight: 600;
+            color: #374151;
+        }
+
+        .toggle-btn {
+            background: #3b82f6;
+            color: white;
+            border: none;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        .toggle-btn:hover {
+            background: #2563eb;
+        }
+
+        .raw-data {
+            padding: 16px;
+            background: #1f2937;
+            color: #f9fafb;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            line-height: 1.4;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .raw-data pre {
+                margin: 0;
+                white-space: pre-wrap;
+                word-wrap: break-word;
+            }
+            
+            /* 复制按钮样式 */
+            .copy-buttons {
+                display: flex;
+                gap: 8px;
+            }
+            
+            .copy-btn {
+                background: #10b981;
+                color: white;
+                border: none;
+                padding: 6px 12px;
+                border-radius: 6px;
+                font-size: 12px;
+                cursor: pointer;
+                transition: all 0.2s;
+                display: flex;
+                align-items: center;
+                gap: 4px;
+            }
+            
+            .copy-btn:hover {
+                background: #059669;
+                transform: translateY(-1px);
+            }
+            
+            .copy-btn:active {
+                transform: translateY(0);
+            }
+            
+            .copy-all-btn {
+                background: #3b82f6;
+            }
+            
+            .copy-all-btn:hover {
+                background: #2563eb;
+            }
+            
+            .copy-segment-btn {
+                font-size: 11px;
+                padding: 4px 8px;
+            }
+            
+            /* 结果元数据布局 */
+            .result-meta {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                margin-bottom: 8px;
+            }
+            
+            .meta-left {
+                display: flex;
+                gap: 12px;
+                align-items: center;
+            }
+            
+            .meta-right {
+                display: flex;
+                align-items: center;
+            }
+            
+            /* Toast 提示样式 */
+            .toast {
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                padding: 12px 20px;
+                border-radius: 8px;
+                color: white;
+                font-weight: 500;
+                z-index: 10000;
+                transform: translateX(100%);
+                transition: transform 0.3s ease;
+                box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            }
+            
+            .toast.show {
+                transform: translateX(0);
+            }
+            
+            .toast-success {
+                background: #10b981;
+            }
+            
+            .toast-error {
+                background: #ef4444;
+            }
+            
+            .toast-warning {
+                background: #f59e0b;
+            }
+            
+            .toast-info {
+                background: #3b82f6;
+            }
+
+        .empty-state {
+            text-align: center;
+            color: #a0aec0;
+            padding: 60px 20px;
+        }
+
+        .empty-state-icon {
+            font-size: 48px;
+            margin-bottom: 16px;
+        }
+
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .checkbox-group input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            margin: 0;
+        }
+
+        @media (max-width: 1024px) {
+            .container {
+                grid-template-columns: 1fr;
+                grid-template-rows: auto 1fr;
+            }
+            
+            .left-panel {
+                border-right: none;
+                border-bottom: 1px solid #e1e8ed;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                margin: 10px;
+                border-radius: 12px;
+                min-height: calc(100vh - 20px);
+            }
+            
+            .left-panel,
+            .right-panel {
+                padding: 20px;
+            }
+            
+            .form-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .actions {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 左侧配置面板 -->
+        <div class="left-panel">
+            <div class="header">
+                <h1>🎙️ 非实时转写</h1>
+                <p>输入音频URL，快速开始转写</p>
+            </div>
+
+            <!-- 音频URL输入和操作按钮 -->
+            <div class="section">
+                <h2 class="section-title">🌐 音频URL转写</h2>
+                <div class="form-group">
+                    <label for="audioUri">音频HTTP地址 *</label>
+                    <input type="url" id="audioUri" placeholder="例如: https://example.com/audio.wav" style="font-size: 14px; padding: 12px;">
+                    <small style="color: #666; font-size: 12px;">支持 wav, mp3, m4a, flac 等格式</small>
+                </div>
+                <div class="actions" style="margin-top: 20px;">
+                    <button onclick="startTranscription()" class="button button-primary" style="font-size: 16px; padding: 12px 24px;">🎯 开始转写</button>
+                    <button onclick="clearForm()" class="button button-danger" style="font-size: 16px; padding: 12px 24px;">🗑️ 清空</button>
+                </div>
+            </div>
+
+            <!-- 服务器连接配置（简化版） -->
+            <div class="section" style="margin-top: 30px;">
+                <h2 class="section-title" style="font-size: 14px; cursor: pointer;" onclick="toggleServerConfig()">⚙️ 服务器配置 <span id="configToggle" style="font-size: 12px; color: #666;">(点击展开)</span></h2>
+                <div id="serverConfigSection" style="display: none;">
+                    <div class="form-grid" style="grid-template-columns: 1fr 1fr; gap: 10px;">
+                        <div class="form-group">
+                            <label for="serverIp" style="font-size: 12px;">服务器IP *</label>
+                            <input type="text" id="serverIp" placeholder="127.0.0.1" value="127.0.0.1" style="font-size: 12px; padding: 8px;" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="serverPort" style="font-size: 12px;">端口 *</label>
+                            <input type="text" id="serverPort" placeholder="8080" value="33721" style="font-size: 12px; padding: 8px;" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="serverUri" style="font-size: 12px;">URI路径 *</label>
+                        <input type="text" id="serverUri" placeholder="/tuling/asrc/v3/process" value="/tuling/asrc/v3/process" style="font-size: 12px; padding: 8px;" required>
+                    </div>
+                    <div class="connection-info" style="font-size: 11px;">
+                        <p><strong>完整地址:</strong> <span id="fullUrl">http://localhost:8080/tuling/asrc/v3/process</span></p>
+                    </div>
+                    <div class="actions">
+                        <button class="button button-secondary" onclick="testConnection()" style="font-size: 12px; padding: 6px 12px;">测试连接</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 转写参数配置 -->
+            <div class="section">
+                <h2 class="section-title">转写参数配置</h2>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="appId">应用ID *</label>
+                        <input type="text" id="appId" placeholder="应用鉴权标识" value="default_app" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="audioId">音频ID *</label>
+                        <input type="text" id="audioId" placeholder="音频唯一标识" value="audio_001" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="language">识别语言</label>
+                        <select id="language">
+                            <option value="zh_cn">中文(zh_cn)</option>
+                            <option value="en_us">英文(en_us)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <div class="checkbox-group">
+                            <input type="checkbox" id="punc" checked>
+                            <label for="punc">添加标点符号</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 音频参数配置 -->
+            <div class="section">
+                <h2 class="section-title">音频参数配置</h2>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="sampleRate">采样频率 (Hz)</label>
+                        <input type="number" id="sampleRate" value="16000" min="8000" max="48000">
+                    </div>
+                    <div class="form-group">
+                        <label for="bitDepth">采样精度 (bit)</label>
+                        <input type="number" id="bitDepth" value="16" min="8" max="32">
+                    </div>
+                    <div class="form-group">
+                        <label for="channels">声道数</label>
+                        <select id="channels">
+                            <option value="1">单声道</option>
+                            <option value="2">双声道</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="encoding">编码格式</label>
+                        <select id="encoding">
+                            <option value="1">PCM</option>
+                            <option value="0" selected>自动检测</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="offset">偏移量 (ms)</label>
+                        <input type="number" id="offset" value="0" min="0">
+                    </div>
+                </div>
+            </div>
+
+            <!-- VAD配置 -->
+            <div class="section">
+                <h2 class="section-title">语音活动检测 (VAD)</h2>
+                <div class="form-group">
+                    <div class="checkbox-group">
+                        <input type="checkbox" id="vadEnable">
+                        <label for="vadEnable">启用VAD</label>
+                    </div>
+                </div>
+                <div class="form-grid" id="vadConfig" style="display: none;">
+                    <div class="form-group">
+                        <label for="vadMode">VAD模式</label>
+                        <input type="number" id="vadMode" value="1" min="1">
+                    </div>
+                    <div class="form-group">
+                        <label for="vadFrontTime">前向静音时长 (ms)</label>
+                        <input type="number" id="vadFrontTime" value="300" min="0">
+                    </div>
+                    <div class="form-group">
+                        <label for="vadBackTime">后向静音时长 (ms)</label>
+                        <input type="number" id="vadBackTime" value="300" min="0">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 文件上传功能（暂时禁用） -->
+            <div class="section" style="margin-top: 30px;">
+                <h2 class="section-title" style="font-size: 14px; color: #999;">📁 文件上传 <span style="font-size: 12px; color: #999;">(功能暂时禁用)</span></h2>
+                <div style="padding: 15px; background: #f8f9fa; border-radius: 8px; border: 1px dashed #ddd;">
+                    <p style="margin: 0; color: #666; font-size: 12px; text-align: center;">文件上传功能暂时不可用，请使用URL方式进行转写</p>
+                </div>
+            </div>
+
+            <!-- 高级配置 -->
+            <div class="section">
+                <h2 class="section-title">高级配置</h2>
+                <div class="form-group">
+                    <label for="hotWords">热词列表 (逗号分隔)</label>
+                    <textarea id="hotWords" placeholder="例如: 关键词1,关键词2,关键词3"></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="msppParams">声纹参数 (逗号分隔)</label>
+                    <textarea id="msppParams" placeholder="输入声纹注册返回的base64数据，多个用逗号分隔"></textarea>
+                </div>
+            </div>
+
+
+
+            <div class="loading" id="loading">
+                <div class="spinner"></div>
+                <p>正在处理转写请求...</p>
+            </div>
+        </div>
+
+        <!-- 右侧结果面板 -->
+        <div class="right-panel">
+            <div class="result-panel">
+                <div class="result-header">
+                    <h2>📊 转写结果</h2>
+                    <div class="status-indicator status-idle" id="statusIndicator">
+                        <span>⚪</span>
+                        <span id="statusText">等待开始</span>
+                    </div>
+                </div>
+                
+                <div class="result-content" id="resultContent">
+                    <div class="empty-state">
+                        <div class="empty-state-icon">🎤</div>
+                        <h3>等待转写结果</h3>
+                        <p>配置参数并开始转写后，结果将在此处实时显示</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/socket.io.min.js') }}"></script>
+    <script>
+        class AsrcTranscription {
+            constructor() {
+                try {
+                    // 连接到指定路径的Socket.IO服务器
+                    this.socket = io({
+                        path: '/kfpt/socket.io',
+                        transports: ['polling'],
+                        upgrade: false
+                    });
+                } catch (error) {
+                    console.warn('Socket.IO初始化失败:', error);
+                    this.socket = null;
+                }
+                this.sessionId = 'session_' + Date.now();
+                this.currentAudioSource = 'uri';
+                this.initializeElements();
+                this.bindEvents();
+                if (this.socket) {
+                    this.setupSocketListeners();
+                }
+            }
+
+            initializeElements() {
+                this.elements = {
+                    serverIp: document.getElementById('serverIp'),
+                    serverPort: document.getElementById('serverPort'),
+                    serverUri: document.getElementById('serverUri'),
+                    fullUrl: document.getElementById('fullUrl'),
+                    appId: document.getElementById('appId'),
+                    audioId: document.getElementById('audioId'),
+                    language: document.getElementById('language'),
+                    punc: document.getElementById('punc'),
+                    sampleRate: document.getElementById('sampleRate'),
+                    bitDepth: document.getElementById('bitDepth'),
+                    channels: document.getElementById('channels'),
+                    encoding: document.getElementById('encoding'),
+                    offset: document.getElementById('offset'),
+                    vadEnable: document.getElementById('vadEnable'),
+                    vadMode: document.getElementById('vadMode'),
+                    vadFrontTime: document.getElementById('vadFrontTime'),
+                    vadBackTime: document.getElementById('vadBackTime'),
+                    audioFile: document.getElementById('audioFile'),
+                    audioUri: document.getElementById('audioUri'),
+                    hotWords: document.getElementById('hotWords'),
+                    msppParams: document.getElementById('msppParams'),
+                    loading: document.getElementById('loading'),
+                    statusIndicator: document.getElementById('statusIndicator'),
+                    statusText: document.getElementById('statusText'),
+                    resultContent: document.getElementById('resultContent')
+                };
+            }
+
+            bindEvents() {
+                // 监听连接参数变化
+                ['serverIp', 'serverPort', 'serverUri'].forEach(id => {
+                    this.elements[id].addEventListener('input', () => this.updateFullUrl());
+                });
+
+                // VAD启用切换
+                if (this.elements.vadEnable) {
+                    this.elements.vadEnable.addEventListener('change', (e) => {
+                        const vadConfig = document.getElementById('vadConfig');
+                        if (vadConfig) {
+                            vadConfig.style.display = e.target.checked ? 'grid' : 'none';
+                        }
+                    });
+                }
+
+                // 文件拖拽（仅在元素存在时绑定）
+                const fileUploadArea = document.getElementById('fileUploadArea');
+                if (fileUploadArea) {
+                    fileUploadArea.addEventListener('dragover', (e) => {
+                        e.preventDefault();
+                        fileUploadArea.classList.add('dragover');
+                    });
+
+                    fileUploadArea.addEventListener('dragleave', () => {
+                        fileUploadArea.classList.remove('dragover');
+                    });
+
+                    fileUploadArea.addEventListener('drop', (e) => {
+                        e.preventDefault();
+                        fileUploadArea.classList.remove('dragover');
+                        const files = e.dataTransfer.files;
+                        if (files.length > 0 && this.elements.audioFile) {
+                            this.elements.audioFile.files = files;
+                            this.handleFileSelect({ target: { files } });
+                        }
+                    });
+                }
+            }
+
+            setupSocketListeners() {
+                if (!this.socket) {
+                    console.warn('Socket.IO未初始化，跳过事件监听器设置');
+                    return;
+                }
+                
+                console.log('[DEBUG] 设置WebSocket事件监听器');
+                
+                this.socket.on('transcription_status', (data) => {
+                    console.log('[DEBUG] 收到transcription_status事件:', data);
+                    if (data.session_id === this.sessionId) {
+                        console.log('[DEBUG] session_id匹配，更新状态');
+                        this.updateStatus('processing', data.message);
+                    } else {
+                        console.log('[DEBUG] session_id不匹配，忽略事件');
+                    }
+                });
+
+                this.socket.on('transcription_result', (data) => {
+                    console.log('[DEBUG] 收到transcription_result事件:', data);
+                    if (data.session_id === this.sessionId) {
+                        console.log('[DEBUG] session_id匹配，处理结果');
+                        this.hideLoading();
+                        if (data.status === 'success') {
+                            console.log('[DEBUG] 转写成功，显示结果');
+                            this.updateStatus('success', '转写完成');
+                            this.displayResult(data.data);
+                        } else {
+                            console.log('[DEBUG] 转写失败，显示错误');
+                            this.updateStatus('error', '转写失败');
+                            // 传递完整的错误数据给displayError方法
+                            const errorMessage = data.error || '转写失败';
+                            const errorData = {
+                                error_code: data.error_code,
+                                error_message: data.error_message,
+                                request_id: data.request_id,
+                                raw_response: data.raw_response,
+                                full_data: data
+                            };
+                            this.displayError(errorMessage, errorData);
+                        }
+                    } else {
+                        console.log('[DEBUG] session_id不匹配，忽略结果');
+                    }
+                });
+                
+                // 添加连接状态监听
+                this.socket.on('connect', () => {
+                    console.log('[DEBUG] WebSocket连接已建立');
+                });
+                
+                this.socket.on('disconnect', () => {
+                    console.log('[DEBUG] WebSocket连接已断开');
+                });
+            }
+
+            updateFullUrl() {
+                const ip = document.getElementById('serverIp').value.trim() || 'localhost';
+                const port = document.getElementById('serverPort').value.trim() || '8080';
+                const uri = document.getElementById('serverUri').value.trim() || '/tuling/asrc/v3/process';
+                
+                const fullUrl = `http://${ip}:${port}${uri}`;
+                document.getElementById('fullUrl').textContent = fullUrl;
+            }
+
+            updateStatus(status, message) {
+                const indicator = this.elements.statusIndicator;
+                const text = this.elements.statusText;
+                
+                indicator.className = `status-indicator status-${status}`;
+                text.textContent = message;
+                
+                const icons = {
+                    idle: '⚪',
+                    processing: '🟡',
+                    success: '🟢',
+                    error: '🔴'
+                };
+                
+                indicator.querySelector('span').textContent = icons[status] || '⚪';
+            }
+
+            displayResult(data) {
+                const content = this.elements.resultContent;
+                content.innerHTML = '';
+                
+                // 显示原始服务端返回数据
+                const rawDataSection = document.createElement('div');
+                rawDataSection.className = 'result-section';
+                rawDataSection.innerHTML = `
+                    <div class="result-section-header">
+                        <h4>📋 服务端返回数据</h4>
+                        <button class="toggle-btn" onclick="this.nextElementSibling.style.display = this.nextElementSibling.style.display === 'none' ? 'block' : 'none'">展开/收起</button>
+                    </div>
+                    <div class="raw-data" style="display: none;">
+                        <pre>${JSON.stringify(data, null, 2)}</pre>
+                    </div>
+                `;
+                content.appendChild(rawDataSection);
+                
+                // 处理转写结果
+                if (data.lattices && data.lattices.length > 0) {
+                    // 收集所有转写文本
+                    const allTexts = data.lattices.map(lattice => lattice.onebest || '').filter(text => text.trim());
+                    const fullText = allTexts.join('');
+                    
+                    // 创建完整文本汇总区域
+                    const summarySection = document.createElement('div');
+                    summarySection.className = 'result-section';
+                    summarySection.style.marginBottom = '20px';
+                    
+                    const summaryHeaderDiv = document.createElement('div');
+                    summaryHeaderDiv.className = 'result-section-header';
+                    summaryHeaderDiv.innerHTML = `
+                        <h4>📝 完整转写文本</h4>
+                        <div class="copy-buttons">
+                            <button class="copy-btn copy-summary-btn" id="copySummaryBtn">📋 复制完整文本</button>
+                        </div>
+                    `;
+                    summarySection.appendChild(summaryHeaderDiv);
+                    
+                    // 创建完整文本显示区域
+                    const summaryTextDiv = document.createElement('div');
+                    summaryTextDiv.className = 'summary-text';
+                    summaryTextDiv.style.cssText = `
+                        padding: 16px;
+                        background: #f8fafc;
+                        border: 1px solid #e2e8f0;
+                        border-radius: 8px;
+                        margin: 12px;
+                        font-size: 14px;
+                        line-height: 1.6;
+                        color: #2d3748;
+                        white-space: pre-wrap;
+                        word-wrap: break-word;
+                        max-height: 200px;
+                        overflow-y: auto;
+                    `;
+                    summaryTextDiv.textContent = fullText || '暂无转写结果';
+                    summarySection.appendChild(summaryTextDiv);
+                    
+                    // 为复制完整文本按钮添加事件监听器
+                    const copySummaryBtn = summaryHeaderDiv.querySelector('#copySummaryBtn');
+                    copySummaryBtn.addEventListener('click', () => {
+                        window.asrcTranscription.copyText(fullText);
+                    });
+                    
+                    content.appendChild(summarySection);
+                    
+                    // 创建分段结果区域
+                    const resultsSection = document.createElement('div');
+                    resultsSection.className = 'result-section';
+                    
+                    const headerDiv = document.createElement('div');
+                    headerDiv.className = 'result-section-header';
+                    headerDiv.innerHTML = `
+                        <h4>🎯 分段转写结果</h4>
+                        <div class="copy-buttons">
+                            <button class="copy-btn copy-all-btn" id="copyAllBtn">📋 复制全部分段</button>
+                        </div>
+                    `;
+                    resultsSection.appendChild(headerDiv);
+                    
+                    // 为复制全部分段按钮添加事件监听器
+                    const copyAllBtn = headerDiv.querySelector('#copyAllBtn');
+                    copyAllBtn.addEventListener('click', () => {
+                        window.asrcTranscription.copyAllText(allTexts);
+                    });
+                    
+                    data.lattices.forEach((lattice, index) => {
+                        const resultItem = document.createElement('div');
+                        resultItem.className = 'result-item';
+                        
+                        const meta = document.createElement('div');
+                        meta.className = 'result-meta';
+                        meta.innerHTML = `
+                            <div class="meta-left">
+                                <span>片段 ${index + 1}</span>
+                                <span>${new Date().toLocaleTimeString()}</span>
+                            </div>
+                            <div class="meta-right">
+                                <button class="copy-btn copy-segment-btn" data-segment-index="${index}">📋 复制</button>
+                            </div>
+                        `;
+                        
+                        // 为复制按钮添加事件监听器
+                        const copyBtn = meta.querySelector('.copy-segment-btn');
+                        copyBtn.addEventListener('click', () => {
+                            window.asrcTranscription.copyText(lattice.onebest || '');
+                        });
+                        
+                        const text = document.createElement('div');
+                        text.className = 'result-text';
+                        text.textContent = lattice.onebest || '无识别结果';
+                        
+                        const details = document.createElement('div');
+                        details.className = 'result-details';
+                        details.innerHTML = `
+                            <div class="result-details-grid">
+                                <div class="result-detail-item">
+                                    <span class="result-detail-label">开始时间:</span>
+                                    <span class="result-detail-value">${lattice.begin || 'N/A'}ms</span>
+                                </div>
+                                <div class="result-detail-item">
+                                    <span class="result-detail-label">结束时间:</span>
+                                    <span class="result-detail-value">${lattice.end || 'N/A'}ms</span>
+                                </div>
+                                <div class="result-detail-item">
+                                    <span class="result-detail-label">说话人:</span>
+                                    <span class="result-detail-value">${lattice.spk !== undefined ? `Speaker ${lattice.spk}` : 'N/A'}</span>
+                                </div>
+                                <div class="result-detail-item">
+                                    <span class="result-detail-label">置信度:</span>
+                                    <span class="result-detail-value">${lattice.sc || 'N/A'}</span>
+                                </div>
+                            </div>
+                        `;
+                        
+                        resultItem.appendChild(meta);
+                        resultItem.appendChild(text);
+                        resultItem.appendChild(details);
+                        resultsSection.appendChild(resultItem);
+                    });
+                    
+                    content.appendChild(resultsSection);
+                } else {
+                    // 显示无结果信息
+                    const noResultSection = document.createElement('div');
+                    noResultSection.className = 'result-section';
+                    noResultSection.innerHTML = `
+                        <div class="result-item" style="border-left-color: #f59e0b;">
+                            <div class="result-meta">
+                                <span>⚠️ 无转写结果</span>
+                                <span>${new Date().toLocaleTimeString()}</span>
+                            </div>
+                            <div class="result-text" style="color: #f59e0b;">
+                                服务端返回了数据，但未包含有效的转写结果
+                            </div>
+                        </div>
+                    `;
+                    content.appendChild(noResultSection);
+                }
+            }
+
+            displayError(message, errorData = null) {
+                const content = this.elements.resultContent;
+                content.innerHTML = '';
+                
+                // 如果有原始错误数据，显示它
+                if (errorData) {
+                    const rawErrorSection = document.createElement('div');
+                    rawErrorSection.className = 'result-section';
+                    rawErrorSection.innerHTML = `
+                        <div class="result-section-header">
+                            <h4>🔍 错误详情</h4>
+                            <button class="toggle-btn" onclick="this.nextElementSibling.style.display = this.nextElementSibling.style.display === 'none' ? 'block' : 'none'">展开/收起</button>
+                        </div>
+                        <div class="raw-data" style="display: none;">
+                            <pre>${JSON.stringify(errorData, null, 2)}</pre>
+                        </div>
+                    `;
+                    content.appendChild(rawErrorSection);
+                }
+                
+                // 显示错误信息
+                const errorSection = document.createElement('div');
+                errorSection.className = 'result-section';
+                errorSection.innerHTML = `
+                    <div class="result-item" style="border-left-color: #dc2626;">
+                        <div class="result-meta">
+                            <span>❌ 转写失败</span>
+                            <span>${new Date().toLocaleTimeString()}</span>
+                        </div>
+                        <div class="result-text" style="color: #dc2626;">
+                            ${message}
+                        </div>
+                        ${errorData && errorData.error_code ? `
+                            <div class="result-details">
+                                <div class="result-details-grid">
+                                    <div class="result-detail-item">
+                                        <span class="result-detail-label">错误代码:</span>
+                                        <span class="result-detail-value">${errorData.error_code}</span>
+                                    </div>
+                                    ${errorData.error_message ? `
+                                        <div class="result-detail-item">
+                                            <span class="result-detail-label">错误描述:</span>
+                                            <span class="result-detail-value">${errorData.error_message}</span>
+                                        </div>
+                                    ` : ''}
+                                    ${errorData.request_id ? `
+                                        <div class="result-detail-item">
+                                            <span class="result-detail-label">请求ID:</span>
+                                            <span class="result-detail-value">${errorData.request_id}</span>
+                                        </div>
+                                    ` : ''}
+                                </div>
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+                content.appendChild(errorSection);
+            }
+
+            showLoading() {
+                this.elements.loading.classList.add('show');
+            }
+
+            hideLoading() {
+                this.elements.loading.classList.remove('show');
+            }
+
+            getServerConfig() {
+                const ip = this.elements.serverIp.value.trim() || 'localhost';
+                const port = this.elements.serverPort.value.trim() || '8080';
+                const uri = this.elements.serverUri.value.trim() || '/tuling/asrc/v3/process';
+                
+                return {
+                    ip: ip,
+                    port: port,
+                    uri: uri,
+                    url: `http://${ip}:${port}${uri}`
+                };
+            }
+
+            validateForm() {
+                // 清除之前的错误提示
+                this.clearValidationErrors();
+                
+                // 检查音频URI
+                if (!this.elements.audioUri.value.trim()) {
+                    this.showValidationError(this.elements.audioUri, '请输入音频URL地址');
+                    return false;
+                }
+                
+                // 验证URL格式
+                try {
+                    new URL(this.elements.audioUri.value.trim());
+                } catch (e) {
+                    this.showValidationError(this.elements.audioUri, '请输入有效的音频URL地址');
+                    return false;
+                }
+
+                // 检查必填的转写参数
+                const requiredTranscriptionFields = ['appId', 'audioId'];
+                for (const field of requiredTranscriptionFields) {
+                    if (!this.elements[field].value.trim()) {
+                        const label = this.elements[field].previousElementSibling.textContent;
+                        this.showValidationError(this.elements[field], `请填写${label}`);
+                        return false;
+                    }
+                }
+                
+                // 检查服务器配置（如果配置面板是展开的）
+                const serverSection = document.getElementById('serverConfigSection');
+                if (serverSection.style.display !== 'none') {
+                    const requiredServerFields = ['serverIp', 'serverPort', 'serverUri'];
+                    
+                    for (const field of requiredServerFields) {
+                        if (!this.elements[field].value.trim()) {
+                            const label = this.elements[field].previousElementSibling.textContent;
+                            this.showValidationError(this.elements[field], `请填写${label}`);
+                            return false;
+                        }
+                    }
+                }
+
+                return true;
+            }
+            
+            showValidationError(element, message) {
+                // 添加错误样式
+                element.style.borderColor = '#ef4444';
+                element.style.backgroundColor = '#fef2f2';
+                
+                // 创建错误提示元素
+                const errorDiv = document.createElement('div');
+                errorDiv.className = 'validation-error';
+                errorDiv.style.cssText = `
+                    color: #ef4444;
+                    font-size: 12px;
+                    margin-top: 4px;
+                    padding: 4px 8px;
+                    background: #fef2f2;
+                    border: 1px solid #fecaca;
+                    border-radius: 4px;
+                    display: flex;
+                    align-items: center;
+                    gap: 4px;
+                `;
+                errorDiv.innerHTML = `⚠️ ${message}`;
+                
+                // 插入错误提示
+                element.parentNode.insertBefore(errorDiv, element.nextSibling);
+                
+                // 聚焦到错误字段
+                element.focus();
+                
+                // 滚动到错误位置
+                element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+            
+            clearValidationErrors() {
+                // 清除所有错误样式
+                Object.values(this.elements).forEach(element => {
+                    if (element && element.style) {
+                        element.style.borderColor = '';
+                        element.style.backgroundColor = '';
+                    }
+                });
+                
+                // 移除所有错误提示
+                document.querySelectorAll('.validation-error').forEach(error => {
+                    error.remove();
+                });
+            }
+
+            async startTranscription() {
+                if (!this.validateForm()) {
+                    return;
+                }
+
+                this.showLoading();
+                this.updateStatus('processing', '正在启动转写...');
+                // 生成新的session_id用于本次转写
+                const currentSessionId = 'session_' + Date.now();
+                this.sessionId = currentSessionId;
+                console.log('[DEBUG] 开始转写，session_id:', this.sessionId);
+
+                try {
+                    const formData = new FormData();
+                    
+                    // 添加会话ID
+                    formData.append('session_id', this.sessionId);
+                    
+                    // 添加服务器配置
+                    const serverConfig = this.getServerConfig();
+                    formData.append('server_ip', serverConfig.ip);
+                    formData.append('server_port', serverConfig.port);
+                    formData.append('server_uri', serverConfig.uri);
+                    
+                    // 添加转写参数
+                    formData.append('app_id', this.elements.appId.value.trim());
+                    formData.append('audio_id', this.elements.audioId.value.trim());
+                    formData.append('language', this.elements.language.value);
+                    formData.append('punc', this.elements.punc.checked);
+                    formData.append('sample_rate', this.elements.sampleRate.value);
+                    formData.append('bits', this.elements.bitDepth.value);
+                    formData.append('channels', this.elements.channels.value);
+                    formData.append('encoding', this.elements.encoding.value);
+                    formData.append('offset', this.elements.offset.value);
+                    
+                    // 添加VAD参数
+                    formData.append('vad_enable', this.elements.vadEnable.checked);
+                    if (this.elements.vadEnable.checked) {
+                        formData.append('vad_mode', this.elements.vadMode.value);
+                        formData.append('vad_front_time', this.elements.vadFrontTime.value);
+                        formData.append('vad_back_time', this.elements.vadBackTime.value);
+                    }
+                    
+                    // 添加高级参数
+                    formData.append('hot_words', this.elements.hotWords.value.trim());
+                    formData.append('mspp_params', this.elements.msppParams.value.trim());
+                    
+                    // 添加音频源（固定使用URI方式）
+                    formData.append('audio_source_type', 'uri');
+                    formData.append('audio_uri', this.elements.audioUri.value.trim());
+
+                    const response = await fetch('/kfpt/api/asrc-transcription/transcribe', {
+                        method: 'POST',
+                        body: formData
+                    });
+
+                    const result = await response.json();
+                    
+                    if (!result.success) {
+                        throw new Error(result.error || '转写请求失败');
+                    }
+                    
+                    // 请求成功，等待WebSocket结果
+                    this.updateStatus('processing', '转写任务已启动，等待结果...');
+                    
+                } catch (error) {
+                    this.hideLoading();
+                    this.updateStatus('error', '请求失败');
+                    this.displayError(error.message);
+                }
+            }
+
+            async testConnection() {
+                const serverConfig = this.getServerConfig();
+                
+                try {
+                    const response = await fetch('/kfpt/api/asrc-transcription/test-connection', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({ server_config: serverConfig })
+                    });
+
+                    const result = await response.json();
+                    
+                    if (result.success) {
+                        alert(`✅ ${result.message}`);
+                    } else {
+                        alert(`❌ ${result.error}`);
+                    }
+                } catch (error) {
+                    alert(`❌ 连接测试失败: ${error.message}`);
+                }
+            }
+
+            clearForm() {
+                // 清空音频URL
+                this.elements.audioUri.value = '';
+                
+                // 重置其他表单字段
+                this.elements.appId.value = 'default_app';
+                this.elements.audioId.value = 'audio_001';
+                this.elements.language.value = 'zh_cn';
+                this.elements.punc.checked = true;
+                this.elements.sampleRate.value = '16000';
+                this.elements.bitDepth.value = '16';
+                this.elements.channels.value = '1';
+                this.elements.encoding.value = '0';
+                this.elements.offset.value = '0';
+                this.elements.vadEnable.checked = false;
+                this.elements.vadMode.value = '1';
+                this.elements.vadFrontTime.value = '300';
+                this.elements.vadBackTime.value = '300';
+                this.elements.hotWords.value = '';
+                this.elements.msppParams.value = '';
+                
+                // 重置VAD配置显示
+                document.getElementById('vadConfig').style.display = 'none';
+                
+                // 重置状态和结果
+                this.updateStatus('idle', '等待开始');
+                this.elements.resultContent.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">🎤</div>
+                        <h3>等待转写结果</h3>
+                        <p>输入音频URL并开始转写后，结果将在此处实时显示</p>
+                    </div>
+                `;
+                
+                this.hideLoading();
+            }
+            
+            // 复制单个文本
+            copyText(text) {
+                if (!text || !text.trim()) {
+                    this.showToast('没有可复制的内容', 'warning');
+                    return;
+                }
+                
+                navigator.clipboard.writeText(text).then(() => {
+                    this.showToast('复制成功！', 'success');
+                }).catch(err => {
+                    console.error('复制失败:', err);
+                    // 降级方案：使用传统方法复制
+                    this.fallbackCopyText(text);
+                });
+            }
+            
+            // 复制全部文本
+            copyAllText(texts) {
+                if (!texts || texts.length === 0) {
+                    this.showToast('没有可复制的内容', 'warning');
+                    return;
+                }
+                
+                const allText = texts.filter(text => text && text.trim()).join('\n');
+                if (!allText.trim()) {
+                    this.showToast('没有可复制的内容', 'warning');
+                    return;
+                }
+                
+                navigator.clipboard.writeText(allText).then(() => {
+                    this.showToast(`已复制 ${texts.length} 段文本`, 'success');
+                }).catch(err => {
+                    console.error('复制失败:', err);
+                    // 降级方案：使用传统方法复制
+                    this.fallbackCopyText(allText);
+                });
+            }
+            
+            // 降级复制方案（兼容旧浏览器）
+            fallbackCopyText(text) {
+                const textArea = document.createElement('textarea');
+                textArea.value = text;
+                textArea.style.position = 'fixed';
+                textArea.style.left = '-999999px';
+                textArea.style.top = '-999999px';
+                document.body.appendChild(textArea);
+                textArea.focus();
+                textArea.select();
+                
+                try {
+                    const successful = document.execCommand('copy');
+                    if (successful) {
+                        this.showToast('复制成功！', 'success');
+                    } else {
+                        this.showToast('复制失败，请手动复制', 'error');
+                    }
+                } catch (err) {
+                    console.error('降级复制也失败:', err);
+                    this.showToast('复制失败，请手动复制', 'error');
+                } finally {
+                    document.body.removeChild(textArea);
+                }
+            }
+            
+            // 显示提示消息
+            showToast(message, type = 'info') {
+                // 移除已存在的toast
+                const existingToast = document.querySelector('.toast');
+                if (existingToast) {
+                    existingToast.remove();
+                }
+                
+                const toast = document.createElement('div');
+                toast.className = `toast toast-${type}`;
+                toast.textContent = message;
+                
+                // 添加到页面
+                document.body.appendChild(toast);
+                
+                // 显示动画
+                setTimeout(() => {
+                    toast.classList.add('show');
+                }, 100);
+                
+                // 自动隐藏
+                setTimeout(() => {
+                    toast.classList.remove('show');
+                    setTimeout(() => {
+                        if (toast.parentNode) {
+                            toast.parentNode.removeChild(toast);
+                        }
+                    }, 300);
+                }, 3000);
+            }
+        }
+
+        // 全局实例
+        let asrcTranscription;
+
+        // 页面加载完成后初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            asrcTranscription = new AsrcTranscription();
+            // 将实例挂载到window对象，供复制功能使用
+            window.asrcTranscription = asrcTranscription;
+            // 页面加载时立即更新URL显示
+            asrcTranscription.updateFullUrl();
+        });
+
+        // 全局函数
+        function startTranscription() {
+            if (asrcTranscription) {
+                asrcTranscription.startTranscription();
+            }
+        }
+
+        function clearForm() {
+            if (asrcTranscription) {
+                asrcTranscription.clearForm();
+            }
+        }
+
+        // 全局函数
+        function switchAudioSource(type) {
+            if (asrcTranscription) {
+                asrcTranscription.currentAudioSource = type;
+            }
+            
+            // 更新按钮状态
+            document.querySelectorAll('.audio-source-toggle button').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            event.target.classList.add('active');
+            
+            // 切换显示区域
+            document.getElementById('fileUploadSection').style.display = type === 'file' ? 'block' : 'none';
+            document.getElementById('uriInputSection').style.display = type === 'uri' ? 'block' : 'none';
+        }
+
+        function handleFileSelect(event) {
+            const files = event.target.files;
+            const label = document.getElementById('fileUploadLabel');
+            const area = document.getElementById('fileUploadArea');
+            
+            if (files.length > 0) {
+                const file = files[0];
+                label.textContent = `📁 已选择: ${file.name} (${(file.size / 1024 / 1024).toFixed(2)} MB)`;
+                area.classList.add('has-file');
+            } else {
+                label.textContent = '📁 点击选择音频文件或拖拽文件到此处';
+                area.classList.remove('has-file');
+            }
+        }
+
+        function testConnection() {
+            if (asrcTranscription) {
+                asrcTranscription.testConnection();
+            }
+        }
+
+        function toggleServerConfig() {
+            const section = document.getElementById('serverConfigSection');
+            const toggle = document.getElementById('configToggle');
+            if (section.style.display === 'none') {
+                section.style.display = 'block';
+                toggle.textContent = '(点击收起)';
+            } else {
+                section.style.display = 'none';
+                toggle.textContent = '(点击展开)';
+            }
+        }
+    </script>
+</body>
+</html>

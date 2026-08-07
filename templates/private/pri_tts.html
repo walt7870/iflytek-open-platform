@@ -1,0 +1,1174 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>私有化语音合成</title>
+    <link href="{{ url_for('static', filename='css/bootstrap.min.css') }}" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/font-awesome.min.css') }}">
+    <style>
+        body {
+            background-color: #f8f9fa;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        .main-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        .header-section {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+        }
+        
+        .header-section h1 {
+            margin: 0;
+            font-size: 2.5rem;
+            font-weight: 300;
+        }
+        
+        .header-section p {
+            margin: 10px 0 0 0;
+            opacity: 0.9;
+            font-size: 1.1rem;
+        }
+        
+        .control-section {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 30px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+            text-align: center;
+        }
+        
+        .content-layout {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            min-height: 600px;
+        }
+        
+        .left-panel, .right-panel {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+        }
+        
+        .panel-title {
+            font-size: 1.4rem;
+            font-weight: 600;
+            color: #2c3e50;
+            margin-bottom: 25px;
+            padding-bottom: 10px;
+            border-bottom: 3px solid #667eea;
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        .form-label {
+            font-weight: 600;
+            color: #34495e;
+            margin-bottom: 8px;
+        }
+        
+        .form-control, .form-select {
+            border: 2px solid #e9ecef;
+            border-radius: 10px;
+            padding: 12px 15px;
+            font-size: 14px;
+            transition: all 0.3s ease;
+        }
+        
+        .form-control:focus, .form-select:focus {
+            border-color: #667eea;
+            box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.25);
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            border-radius: 10px;
+            padding: 15px 40px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+        }
+        
+        .btn-secondary {
+            background: #6c757d;
+            border: none;
+            border-radius: 10px;
+            padding: 10px 20px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+        
+        .btn-secondary:hover {
+            background: #5a6268;
+            transform: translateY(-1px);
+        }
+        
+        .btn-success {
+            background: #28a745;
+            border: none;
+            border-radius: 10px;
+            padding: 8px 16px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+        
+        .btn-success:hover {
+            background: #218838;
+            transform: translateY(-1px);
+        }
+        
+        .audio-player {
+            background: #f8f9fa;
+            border: 2px dashed #dee2e6;
+            border-radius: 15px;
+            padding: 40px;
+            text-align: center;
+            margin-bottom: 20px;
+            min-height: 200px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .audio-player.has-audio {
+            border-color: #28a745;
+            background: #f8fff9;
+        }
+        
+        .audio-player audio {
+            width: 100%;
+            margin-top: 20px;
+        }
+        
+        .audio-placeholder {
+            color: #6c757d;
+            font-size: 1.1rem;
+        }
+        
+        .audio-placeholder i {
+            font-size: 3rem;
+            margin-bottom: 15px;
+            opacity: 0.5;
+        }
+        
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+        
+        .status-indicator.connected {
+            background-color: #28a745;
+            animation: pulse 2s infinite;
+        }
+        
+        .status-indicator.disconnected {
+            background-color: #dc3545;
+        }
+        
+        .status-indicator.connecting {
+            background-color: #ffc107;
+            animation: blink 1s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+        
+        @keyframes blink {
+            0%, 50% { opacity: 1; }
+            51%, 100% { opacity: 0.3; }
+        }
+        
+        .progress {
+            height: 8px;
+            border-radius: 10px;
+            background-color: #e9ecef;
+            margin-top: 15px;
+        }
+        
+        .progress-bar {
+            border-radius: 10px;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            transition: width 0.3s ease;
+        }
+        
+        .alert {
+            border: none;
+            border-radius: 10px;
+            padding: 15px 20px;
+            margin-bottom: 20px;
+        }
+        
+        .alert-success {
+            background-color: #d4edda;
+            color: #155724;
+        }
+        
+        .alert-danger {
+            background-color: #f8d7da;
+            color: #721c24;
+        }
+        
+        .alert-info {
+            background-color: #d1ecf1;
+            color: #0c5460;
+        }
+        
+        .range-slider {
+            margin: 10px 0;
+        }
+        
+        .range-slider input[type="range"] {
+            width: 100%;
+            height: 6px;
+            border-radius: 5px;
+            background: #e9ecef;
+            outline: none;
+            -webkit-appearance: none;
+        }
+        
+        .range-slider input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #667eea;
+            cursor: pointer;
+        }
+        
+        .range-slider input[type="range"]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #667eea;
+            cursor: pointer;
+            border: none;
+        }
+        
+        .range-value {
+            display: inline-block;
+            min-width: 40px;
+            text-align: center;
+            font-weight: 600;
+            color: #667eea;
+        }
+        
+        .connection-status {
+            padding: 10px 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            font-weight: 600;
+        }
+        
+        .spinner-border-sm {
+            width: 1rem;
+            height: 1rem;
+        }
+        
+        @media (max-width: 768px) {
+            .content-layout {
+                grid-template-columns: 1fr;
+                gap: 20px;
+            }
+            
+            .header-section h1 {
+                font-size: 2rem;
+            }
+            
+            .left-panel, .right-panel {
+                padding: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="main-container">
+
+        <!-- 主要内容区域 -->
+        <div class="content-layout">
+            <!-- 左侧面板：服务器配置和参数设置 -->
+            <div class="left-panel">
+                <h3 class="panel-title"><i class="fas fa-cog me-2"></i>配置与参数</h3>
+                
+                <!-- 服务器配置 -->
+                <div class="mb-4">
+                    <h5 class="mb-3"><i class="fas fa-server me-2"></i>服务地址</h5>
+                    
+                    <div class="form-group">
+                        <label class="form-label">协议</label>
+                        <select class="form-select" id="protocol">
+                            <option value="wss" >wss</option>
+                            <option value="ws" selected>ws</option>
+                            <option value="https">https</option>
+                            <option value="http">http</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="serverUrl" class="form-label">地址(不含协议)</label>
+                        <input type="text" class="form-control" id="serverUrl" value="127.0.0.1:10011/createRec" placeholder="例如: m.stg.pingan.com:443/live/poc/xunfei/ttswebsocket/createRec 或 m.stg.pingan.com/api/aillm/createRec">
+                    </div>
+
+
+                    <div id="connectionStatus" class="connection-status" style="display: none;"></div>
+                </div>
+                
+                <!-- 合成参数 -->
+                <div class="mb-4">
+                    <h5 class="mb-3"><i class="fas fa-sliders-h me-2"></i>合成参数</h5>
+                    
+                    <div class="form-group">
+                        <label for="synthesisText" class="form-label">合成文本</label>
+                        <textarea class="form-control" id="synthesisText" rows="4" placeholder="请输入要合成的文本内容...">你好，欢迎使用私有化语音合成服务。</textarea>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="language" class="form-label">语言</label>
+                        <select class="form-select" id="language">
+                            <option value="zh-cn">中文</option>
+                            <option value="en-us">英语</option>
+                            <option value="ja-jp">日语</option>
+                            <option value="ko-kr">韩语</option>
+                            <option value="fr-fr">法语</option>
+                            <option value="de-de">德语</option>
+                            <option value="es-es">西班牙语</option>
+                            <option value="ru-ru">俄语</option>
+                            <option value="it-it">意大利语</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="speaker" class="form-label">发音人</label>
+                        <div class="input-group">
+                            <select class="form-select" id="speaker">
+                                <option value="zh-cn-woman-1">中文 - 女声1</option>
+                            </select>
+                            <button class="btn btn-outline-secondary" type="button" id="refreshSpeakers" title="从服务端获取发音人列表">
+                                <i class="fas fa-sync-alt"></i>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="sampleRate" class="form-label">采样率</label>
+                        <select class="form-select" id="sampleRate">
+                            <option value="8000">8000 Hz</option>
+                            <option value="16000" selected>16000 Hz</option>
+                            <option value="24000">24000 Hz</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="audioCoding" class="form-label">音频编码</label>
+                        <select class="form-select" id="audioCoding">
+                            <option value="raw" selected>RAW</option>
+                            <!-- <option value="speex">Speex</option> -->
+                            <option value="speex-wb">Speex-WB</option>
+                <option value="opus">Opus</option>
+                <option value="opus-wb">Opus-WB</option>
+            </select>
+                    </div>
+                </div>
+                
+                <!-- 音频参数 -->
+                <div class="mb-4">
+                    <h5 class="mb-3"><i class="fas fa-volume-up me-2"></i>音频参数</h5>
+                    
+                    <div class="form-group">
+                        <label for="speed" class="form-label">语速 <span class="range-value" id="speedValue">0</span></label>
+                        <div class="range-slider">
+                            <input type="range" class="form-range" id="speed" min="-500" max="500" value="0">
+                        </div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="volume" class="form-label">音量 <span class="range-value" id="volumeValue">0</span></label>
+                        <div class="range-slider">
+                            <input type="range" class="form-range" id="volume" min="-20" max="20" value="0">
+                        </div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="pitch" class="form-label">音高 <span class="range-value" id="pitchValue">0</span></label>
+                        <div class="range-slider">
+                            <input type="range" class="form-range" id="pitch" min="-500" max="500" value="0">
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 高级参数 -->
+                <div class="mb-4">
+                    <h5 class="mb-3"><i class="fas fa-cogs me-2"></i>高级参数</h5>
+                    
+                    <div class="form-group">
+                        <label for="readNumber" class="form-label">数字读法</label>
+                        <select class="form-select" id="readNumber">
+                            <option value="0" selected>自动</option>
+                            <option value="1">数值</option>
+                            <option value="2">完整</option>
+                            <option value="3">年份</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="readEnglish" class="form-label">英文读法</label>
+                        <select class="form-select" id="readEnglish">
+                            <option value="0" selected>自动</option>
+                            <option value="1">字母</option>
+                            <option value="2">单词</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="textType" class="form-label">文本格式</label>
+                        <select class="form-select" id="textType">
+                            <option value="0" selected>纯文本</option>
+                            <option value="1">CSSML</option>
+                            <option value="2">SSML</option>
+                            <option value="3">SSML格式</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="timeout" class="form-label">超时时间（秒）</label>
+                        <input type="number" class="form-control" id="timeout" value="120" min="5" max="300">
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 右侧面板：音频播放和结果展示 -->
+            <div class="right-panel">
+                <h3 class="panel-title"><i class="fas fa-headphones me-2"></i>音频播放</h3>
+                
+                <!-- 控制按钮区域 -->
+                <div class="mb-4 text-center">
+                    <button id="testConnection" class="btn btn-success me-2">
+                        <i class="fas fa-plug me-1"></i>测试连接
+                    </button>
+                    <button id="startSynthesis" class="btn btn-primary me-2">
+                        <i class="fas fa-play me-2"></i>开始合成
+                    </button>
+                    <button id="stopSynthesis" class="btn btn-secondary" disabled>
+                        <i class="fas fa-stop me-2"></i>停止合成
+                    </button>
+                </div>
+
+                <!-- 音频播放器 -->
+                <div id="audioPlayer" class="audio-player">
+                    <div class="audio-placeholder">
+                        <i class="fas fa-music"></i>
+                        <div>音频将在合成完成后显示在这里</div>
+                    </div>
+                </div>
+                
+                <!-- 下载按钮 -->
+                <div class="text-center mb-4">
+                    <button id="downloadAudio" class="btn btn-success" disabled>
+                        <i class="fas fa-download me-2"></i>下载音频
+                    </button>
+                </div>
+                
+                <!-- 进度条 -->
+                <div id="progressContainer" style="display: none;">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span>合成进度</span>
+                        <span id="progressText">0%</span>
+                    </div>
+                    <div class="progress">
+                        <div id="progressBar" class="progress-bar" role="progressbar" style="width: 0%"></div>
+                    </div>
+                </div>
+                
+                <!-- 状态信息 -->
+                <div id="statusMessages"></div>
+                
+                <!-- 合成信息 -->
+                <div id="synthesisInfo" style="display: none;">
+                    <h5 class="mb-3"><i class="fas fa-info-circle me-2"></i>合成信息</h5>
+                    <div class="bg-light p-3 rounded">
+                        <div class="row">
+                            <div class="col-6">
+                                <strong>文本长度：</strong><span id="textLength">-</span>
+                            </div>
+                            <div class="col-6">
+                                <strong>音频时长：</strong><span id="audioDuration">-</span>
+                            </div>
+                            <div class="col-6">
+                                <strong>文件大小：</strong><span id="fileSize">-</span>
+                            </div>
+                            <div class="col-6">
+                                <strong>合成时间：</strong><span id="synthesisTime">-</span>
+                            </div>
+                            <div class="col-12 mt-2 pt-2 border-top">
+                                <div class="d-flex align-items-center">
+                                    <strong class="me-2">原始数据：</strong>
+                                    <button id="downloadRawAudio" class="btn btn-outline-secondary btn-sm" disabled>
+                                        <i class="fas fa-file-audio me-1"></i>下载原始音频 <span id="rawFormatBadge" class="badge bg-secondary ms-1">-</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script src="{{ url_for('static', filename='js/bootstrap.bundle.min.js') }}"></script>
+    <script>
+        class PriTTSClient {
+            constructor() {
+                this.isConnected = false;
+                this.isSynthesizing = false;
+                this.currentAudioUrl = null;
+                this.synthesisStartTime = null;
+                
+                this.initializeElements();
+                this.bindEvents();
+                this.loadSpeakers();
+                this.loadConfig();
+            }
+            
+            initializeElements() {
+                // 服务地址
+                this.serverUrl = document.getElementById('serverUrl');
+                
+                // 合成参数
+                this.synthesisText = document.getElementById('synthesisText');
+                this.language = document.getElementById('language');
+                this.speaker = document.getElementById('speaker');
+                this.sampleRate = document.getElementById('sampleRate');
+                this.audioCoding = document.getElementById('audioCoding');
+                
+                // 音频参数
+                this.speed = document.getElementById('speed');
+                this.volume = document.getElementById('volume');
+                this.pitch = document.getElementById('pitch');
+                this.speedValue = document.getElementById('speedValue');
+                this.volumeValue = document.getElementById('volumeValue');
+                this.pitchValue = document.getElementById('pitchValue');
+                
+                // 高级参数
+                this.readNumber = document.getElementById('readNumber');
+                this.readEnglish = document.getElementById('readEnglish');
+                this.textType = document.getElementById('textType');
+                this.timeout = document.getElementById('timeout');
+                // 服务地址与协议
+                this.serverUrl = document.getElementById('serverUrl');
+                this.protocol = document.getElementById('protocol');
+                
+                // 控制按钮
+                this.startSynthesis = document.getElementById('startSynthesis');
+                this.stopSynthesis = document.getElementById('stopSynthesis');
+                this.testConnection = document.getElementById('testConnection');
+                this.downloadAudio = document.getElementById('downloadAudio');
+                this.downloadRawAudio = document.getElementById('downloadRawAudio');
+                this.rawFormatBadge = document.getElementById('rawFormatBadge');
+                this.refreshSpeakers = document.getElementById('refreshSpeakers');
+                
+                // 显示区域
+                this.audioPlayer = document.getElementById('audioPlayer');
+                this.connectionStatus = document.getElementById('connectionStatus');
+                this.statusMessages = document.getElementById('statusMessages');
+                this.progressContainer = document.getElementById('progressContainer');
+                this.progressBar = document.getElementById('progressBar');
+                this.progressText = document.getElementById('progressText');
+                this.synthesisInfo = document.getElementById('synthesisInfo');
+            }
+            
+            bindEvents() {
+                // 范围滑块事件
+                this.speed.addEventListener('input', () => {
+                    this.speedValue.textContent = this.speed.value;
+                });
+                
+                this.volume.addEventListener('input', () => {
+                    this.volumeValue.textContent = this.volume.value;
+                });
+                
+                this.pitch.addEventListener('input', () => {
+                    this.pitchValue.textContent = this.pitch.value;
+                });
+                
+                // 语言变化事件
+                this.language.addEventListener('change', () => {
+                    this.loadSpeakers();
+                });
+
+                // 协议变化联动地址占位与默认值
+                this.protocol.addEventListener('change', () => {
+                    const proto = this.protocol.value;
+                    const isEmpty = !this.serverUrl.value.trim();
+                    if (proto === 'http' || proto === 'https') {
+                        this.serverUrl.placeholder = '例如: m.stg.pingan.com/api/aillm/createRec';
+                        if (isEmpty) this.serverUrl.value = 'm.stg.pingan.com/api/aillm/createRec';
+                    } else {
+                        this.serverUrl.placeholder = '例如: m.stg.pingan.com:443/live/poc/xunfei/ttswebsocket/createRec';
+                        if (isEmpty) this.serverUrl.value = 'm.stg.pingan.com:443/live/poc/xunfei/ttswebsocket/createRec';
+                    }
+                    this.saveConfig();
+                });
+
+                // 服务地址变化事件
+                this.serverUrl.addEventListener('input', () => {
+                    this.saveConfig();
+                });
+                
+                // 音频编码变化联动采样率
+                this.audioCoding.addEventListener('change', () => {
+                    const coding = this.audioCoding.value;
+                    if (coding === 'speex' || coding === 'opus') {
+                        this.sampleRate.value = '8000';
+                    } else if (coding === 'speex-wb' || coding === 'opus-wb') {
+                        this.sampleRate.value = '16000';
+                    }
+                });
+
+                // 按钮事件
+                this.testConnection.addEventListener('click', () => {
+                    this.testServerConnection();
+                });
+                
+                this.startSynthesis.addEventListener('click', () => {
+                    this.startSynthesisProcess();
+                });
+                
+                this.stopSynthesis.addEventListener('click', () => {
+                    this.stopSynthesisProcess();
+                });
+                
+                this.downloadAudio.addEventListener('click', () => {
+                    this.downloadCurrentAudio();
+                });
+                
+                this.downloadRawAudio.addEventListener('click', () => {
+                    this.downloadRawAudioData();
+                });
+            }
+            
+            loadConfig() {
+                try {
+                    const savedUrl = localStorage.getItem('pri_tts_server_url');
+                    const savedProtocol = localStorage.getItem('pri_tts_protocol');
+                    
+                    if (savedUrl) {
+                        this.serverUrl.value = savedUrl;
+                    }
+                    if (savedProtocol) {
+                        this.protocol.value = savedProtocol;
+                        // 触发change事件以更新placeholder
+                        // 但不希望重置URL，所以手动调用部分逻辑
+                        const proto = savedProtocol;
+                        if (proto === 'http' || proto === 'https') {
+                            this.serverUrl.placeholder = '例如: m.stg.pingan.com/api/aillm/createRec';
+                        } else {
+                            this.serverUrl.placeholder = '例如: m.stg.pingan.com:443/live/poc/xunfei/ttswebsocket/createRec';
+                        }
+                    }
+                } catch (e) {
+                    console.error('Failed to load config from localStorage:', e);
+                }
+            }
+
+            saveConfig() {
+                try {
+                    localStorage.setItem('pri_tts_server_url', this.serverUrl.value);
+                    localStorage.setItem('pri_tts_protocol', this.protocol.value);
+                } catch (e) {
+                    console.error('Failed to save config to localStorage:', e);
+                }
+            }
+            
+            async loadSpeakers() {
+                // Keep existing logic for default loading, but also try to fetch if we have server info?
+                // For now, let's stick to the static list initially, user can refresh.
+                try {
+                    const language = this.language.value;
+                    const response = await fetch(`/kfpt/api/pri-tts/speakers?language=${language}`);
+                    const data = await response.json();
+                    
+                    this.speaker.innerHTML = '';
+                    data.speakers.forEach(speaker => {
+                        const option = document.createElement('option');
+                        option.value = speaker.code;
+                        option.textContent = speaker.name;
+                        this.speaker.appendChild(option);
+                    });
+                    if (language === 'zh-cn') {
+                        const preferred = ['zh-cn-man-panting', 'zh-cn-woman-yezi'];
+                        for (const code of preferred) {
+                            const exists = Array.from(this.speaker.options).some(opt => opt.value === code);
+                            if (exists) {
+                                this.speaker.value = code;
+                                break;
+                            }
+                        }
+                    }
+                } catch (error) {
+                    console.error('加载发音人列表失败:', error);
+                    this.showMessage('加载发音人列表失败', 'danger');
+                }
+            }
+
+            async fetchSpeakersFromBackend() {
+                const rawPath = this.serverUrl.value.trim();
+                if (!rawPath) {
+                    this.showMessage('请先配置服务地址', 'danger');
+                    return;
+                }
+                
+                this.refreshSpeakers.disabled = true;
+                this.refreshSpeakers.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+                
+                try {
+                    const proto = this.protocol.value;
+                    const host = rawPath.split('/')[0];
+                    // Handle potential port in host
+                    let port = '80'; // Default http
+                    if (proto === 'https' || proto === 'wss') port = '443';
+                    
+                    const hostParts = host.split(':');
+                    let serverHost = hostParts[0];
+                    if (hostParts.length > 1) {
+                        port = hostParts[1];
+                    }
+                    
+                    const response = await fetch('/kfpt/api/pri-tts/voice-info', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({
+                            server_config: {
+                                host: serverHost,
+                                port: parseInt(port)
+                            }
+                        })
+                    });
+                    
+                    const data = await response.json();
+                    if (data.success && data.voice_info) {
+                        this.speaker.innerHTML = '';
+                        let voiceList = data.voice_info;
+                        // Handle if voice_info is wrapped or in different format
+                        if (voiceList.voices) voiceList = voiceList.voices;
+                        
+                        if (Array.isArray(voiceList)) {
+                            voiceList.forEach(voice => {
+                                const option = document.createElement('option');
+                                // Try to find name and code fields
+                                const name = voice.voiceName || voice.name || voice.id || 'Unknown';
+                                const code = voice.voiceName || voice.code || voice.id;
+                                const desc = voice.description || voice.desc || '';
+                                
+                                option.value = code;
+                                option.textContent = desc ? `${name} (${desc})` : name;
+                                this.speaker.appendChild(option);
+                            });
+                            this.showMessage(`成功获取 ${voiceList.length} 个发音人`, 'success');
+                        } else {
+                            this.showMessage('获取的发音人数据格式不正确', 'warning');
+                            console.warn('Voice info format:', data.voice_info);
+                        }
+                    } else {
+                        throw new Error(data.error || '获取失败');
+                    }
+                    
+                } catch (error) {
+                    console.error('Fetch speakers error:', error);
+                    this.showMessage(`获取发音人列表失败: ${error.message}`, 'danger');
+                } finally {
+                    this.refreshSpeakers.disabled = false;
+                    this.refreshSpeakers.innerHTML = '<i class="fas fa-sync-alt"></i>';
+                }
+            }
+            
+            async testServerConnection() {
+                this.testConnection.disabled = true;
+                this.testConnection.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>测试中...';
+                
+                try {
+                    const proto = this.protocol.value;
+                    const url = `${proto}://${this.serverUrl.value.trim()}`;
+                    const response = await fetch('/kfpt/api/pri-tts/test-connection', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({ server_url: url, protocol: (proto === 'http' || proto === 'https') ? 'http' : 'websocket' })
+                    });
+                    
+                    const data = await response.json();
+                    
+                    if (data.success) {
+                        this.isConnected = true;
+                        this.showConnectionStatus('connected', '连接成功');
+                        this.showMessage('服务器连接成功', 'success');
+                    } else {
+                        this.isConnected = false;
+                        this.showConnectionStatus('disconnected', '连接失败');
+                        this.showMessage(`连接失败: ${data.error}`, 'danger');
+                    }
+                } catch (error) {
+                    this.isConnected = false;
+                    this.showConnectionStatus('disconnected', '连接失败');
+                    this.showMessage(`连接测试失败: ${error.message}`, 'danger');
+                } finally {
+                    this.testConnection.disabled = false;
+                    this.testConnection.innerHTML = '<i class="fas fa-plug me-1"></i>测试连接';
+                }
+            }
+            
+            async startSynthesisProcess() {
+                if (!this.validateInputs()) {
+                    return;
+                }
+                
+                this.isSynthesizing = true;
+                this.synthesisStartTime = Date.now();
+                this.updateButtonStates();
+                this.showProgress(0);
+                this.clearMessages();
+                this.resetSynthesisInfo();
+                
+                try {
+                    const synthesisParams = this.getSynthesisParams();
+                    
+                    this.showMessage('开始语音合成...', 'info');
+                    this.showProgress(10);
+                    
+                    const response = await fetch('/kfpt/api/pri-tts/synthesize', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify(synthesisParams)
+                    });
+                    
+                    this.showProgress(50);
+                    
+                    const data = await response.json();
+
+                    if (response.ok && data.success) {
+                        // Decode base64 to blobs
+                        const wavBlob = this.base64ToBlob(data.wav_base64, 'audio/wav');
+                        const rawBlob = this.base64ToBlob(data.raw_base64, 'application/octet-stream');
+                        
+                        this.showProgress(80);
+                        
+                        if (wavBlob.size > 0) {
+                            this.handleSynthesisSuccess(wavBlob, rawBlob, data.raw_format);
+                            this.showProgress(100);
+                            this.showMessage('语音合成完成', 'success');
+                        } else {
+                            throw new Error('音频文件为空');
+                        }
+                    } else {
+                        throw new Error(data.error || '合成失败');
+                    }
+                } catch (error) {
+                    this.showMessage(`合成失败: ${error.message}`, 'danger');
+                    console.error('合成错误:', error);
+                } finally {
+                    this.isSynthesizing = false;
+                    this.updateButtonStates();
+                    setTimeout(() => this.hideProgress(), 2000);
+                }
+            }
+            
+            stopSynthesisProcess() {
+                this.isSynthesizing = false;
+                this.updateButtonStates();
+                this.hideProgress();
+                this.showMessage('合成已停止', 'info');
+            }
+            
+            validateInputs() {
+                if (!this.synthesisText.value.trim()) {
+                    this.showMessage('请输入要合成的文本', 'danger');
+                    this.synthesisText.focus();
+                    return false;
+                }
+                
+                const rawPath = this.serverUrl.value.trim();
+                if (!rawPath) {
+                    this.showMessage('请填写完整的服务地址', 'danger');
+                    return false;
+                }
+                if (/^\w+:\/\//.test(rawPath)) {
+                    this.showMessage('地址输入不应包含协议，请仅输入 host[:port]/path', 'danger');
+                    return false;
+                }
+                
+                return true;
+            }
+            
+            getSynthesisParams() {
+                const proto = this.protocol.value;
+                const protocolKind = (proto === 'http' || proto === 'https') ? 'http' : 'websocket';
+                const server_url = `${proto}://${this.serverUrl.value.trim()}`;
+                return {
+                    server_url,
+                    protocol: protocolKind,
+                    text: this.synthesisText.value.trim(),
+                    speaker: this.speaker.value,
+                    speed: parseInt(this.speed.value),
+                    volume: parseInt(this.volume.value),
+                    pitch: parseInt(this.pitch.value),
+                    sample_rate: parseInt(this.sampleRate.value),
+                    audio_coding: this.audioCoding.value,
+                    read_number: parseInt(this.readNumber.value),
+                    read_english: parseInt(this.readEnglish.value),
+                    text_type: parseInt(this.textType.value),
+                    timeout: parseInt(this.timeout.value),
+                    session_id: `pri_tts_${Date.now()}`
+                };
+            }
+            
+            resetSynthesisInfo() {
+                this.synthesisInfo.style.display = 'none';
+                document.getElementById('textLength').textContent = '-';
+                document.getElementById('fileSize').textContent = '-';
+                document.getElementById('synthesisTime').textContent = '-';
+                document.getElementById('audioDuration').textContent = '-';
+                
+                this.audioPlayer.innerHTML = '';
+                this.audioPlayer.classList.remove('has-audio');
+                
+                if (this.currentAudioUrl) {
+                    URL.revokeObjectURL(this.currentAudioUrl);
+                    this.currentAudioUrl = null;
+                }
+                
+                this.downloadAudio.disabled = true;
+                
+                this.currentRawBlob = null;
+                this.currentRawFormat = null;
+                this.downloadRawAudio.disabled = true;
+                this.rawFormatBadge.textContent = '-';
+            }
+
+            base64ToBlob(base64, mimeType) {
+                const byteCharacters = atob(base64);
+                const byteNumbers = new Array(byteCharacters.length);
+                for (let i = 0; i < byteCharacters.length; i++) {
+                    byteNumbers[i] = byteCharacters.charCodeAt(i);
+                }
+                const byteArray = new Uint8Array(byteNumbers);
+                return new Blob([byteArray], {type: mimeType});
+            }
+
+            handleSynthesisSuccess(audioBlob, rawBlob, rawFormat) {
+                // 清理之前的音频URL
+                if (this.currentAudioUrl) {
+                    URL.revokeObjectURL(this.currentAudioUrl);
+                }
+                
+                // 生成基础文件名
+                // 使用用户选择的格式名称，以保持与界面一致
+                const userFormat = this.audioCoding.value || rawFormat;
+                const timestamp = new Date().toISOString().replace(/[-:T.]/g, '').slice(0, 14);
+                this.currentBaseFilename = `pri_tts_${timestamp}_${userFormat}`;
+                
+                // 创建新的音频URL (所有格式均已在服务端转为 WAV)
+                this.currentAudioUrl = URL.createObjectURL(audioBlob);
+
+                // 创建音频元素
+                const audio = document.createElement('audio');
+                audio.controls = true;
+                audio.src = this.currentAudioUrl;
+                audio.style.width = '100%';
+                
+                // 更新音频播放器
+                this.audioPlayer.innerHTML = '';
+                this.audioPlayer.appendChild(audio);
+                this.audioPlayer.classList.add('has-audio');
+                
+                // 启用下载按钮
+                this.downloadAudio.disabled = false;
+                
+                // 显示合成信息
+                this.updateSynthesisInfo(audioBlob, audio);
+
+                // 启用原始音频下载（所有格式都支持）
+                this.currentRawBlob = rawBlob;
+                this.currentRawFormat = rawFormat;
+                this.downloadRawAudio.disabled = false;
+                this.rawFormatBadge.textContent = rawFormat || 'raw';
+            }
+            
+            updateSynthesisInfo(audioBlob, audioElement) {
+                const textLength = this.synthesisText.value.trim().length;
+                const fileSize = this.formatFileSize(audioBlob.size);
+                const synthesisTime = this.synthesisStartTime ? 
+                    `${((Date.now() - this.synthesisStartTime) / 1000).toFixed(2)}秒` : '-';
+                
+                document.getElementById('textLength').textContent = `${textLength}字符`;
+                document.getElementById('fileSize').textContent = fileSize;
+                document.getElementById('synthesisTime').textContent = synthesisTime;
+                
+                // 音频时长需要等待音频加载完成
+                if (audioElement) {
+                    audioElement.addEventListener('loadedmetadata', () => {
+                        const duration = audioElement.duration;
+                        document.getElementById('audioDuration').textContent = 
+                            duration ? `${duration.toFixed(2)}秒` : '-';
+                    });
+                } else {
+                    document.getElementById('audioDuration').textContent = '-';
+                }
+                
+                this.synthesisInfo.style.display = 'block';
+            }
+            
+            downloadCurrentAudio() {
+                if (this.currentAudioUrl) {
+                    const a = document.createElement('a');
+                    a.href = this.currentAudioUrl;
+                    // 使用生成的带格式的基础文件名
+                    a.download = `${this.currentBaseFilename || `pri_tts_${Date.now()}`}.wav`;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                }
+            }
+
+            downloadRawAudioData() {
+                if (this.currentRawBlob) {
+                    const url = URL.createObjectURL(this.currentRawBlob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    
+                    let fileExt = 'pcm';
+                    if (this.currentRawFormat) {
+                        if (this.currentRawFormat.includes('speex')) {
+                            fileExt = 'speex';
+                        } else if (this.currentRawFormat === 'opus') {
+                            fileExt = 'opus';
+                        }
+                    }
+                    
+                    // 使用生成的带格式的基础文件名
+                    a.download = `${this.currentBaseFilename || `pri_tts_${Date.now()}_raw`}.${fileExt}`;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                }
+            }
+            
+            showConnectionStatus(status, message) {
+                this.connectionStatus.style.display = 'block';
+                this.connectionStatus.className = 'connection-status';
+                
+                let statusClass = '';
+                let iconClass = '';
+                
+                switch (status) {
+                    case 'connected':
+                        statusClass = 'alert-success';
+                        iconClass = 'fas fa-check-circle';
+                        break;
+                    case 'disconnected':
+                        statusClass = 'alert-danger';
+                        iconClass = 'fas fa-times-circle';
+                        break;
+                    case 'connecting':
+                        statusClass = 'alert-info';
+                        iconClass = 'fas fa-spinner fa-spin';
+                        break;
+                }
+                
+                this.connectionStatus.className += ` ${statusClass}`;
+                this.connectionStatus.innerHTML = `<i class="${iconClass} me-2"></i>${message}`;
+            }
+            
+            showMessage(message, type = 'info') {
+                const alertClass = `alert-${type}`;
+                const iconClass = type === 'success' ? 'fa-check-circle' : 
+                                 type === 'danger' ? 'fa-exclamation-circle' : 
+                                 type === 'info' ? 'fa-info-circle' : 'fa-info-circle';
+                
+                const messageElement = document.createElement('div');
+                messageElement.className = `alert ${alertClass}`;
+                messageElement.innerHTML = `<i class="fas ${iconClass} me-2"></i>${message}`;
+                
+                this.statusMessages.appendChild(messageElement);
+                
+                // 自动移除消息
+                setTimeout(() => {
+                    if (messageElement.parentNode) {
+                        messageElement.parentNode.removeChild(messageElement);
+                    }
+                }, 5000);
+            }
+            
+            clearMessages() {
+                this.statusMessages.innerHTML = '';
+            }
+            
+            showProgress(percentage) {
+                this.progressContainer.style.display = 'block';
+                this.progressBar.style.width = `${percentage}%`;
+                this.progressText.textContent = `${percentage}%`;
+            }
+            
+            hideProgress() {
+                this.progressContainer.style.display = 'none';
+            }
+            
+            updateButtonStates() {
+                this.startSynthesis.disabled = this.isSynthesizing;
+                this.stopSynthesis.disabled = !this.isSynthesizing;
+                
+                if (this.isSynthesizing) {
+                    this.startSynthesis.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>合成中...';
+                } else {
+                    this.startSynthesis.innerHTML = '<i class="fas fa-play me-2"></i>开始合成';
+                }
+            }
+            
+            formatFileSize(bytes) {
+                if (bytes === 0) return '0 Bytes';
+                const k = 1024;
+                const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+                const i = Math.floor(Math.log(bytes) / Math.log(k));
+                return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+            }
+        }
+        
+        // 初始化应用
+        document.addEventListener('DOMContentLoaded', () => {
+            new PriTTSClient();
+        });
+    </script>
+</body>
+</html>

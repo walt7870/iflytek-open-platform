@@ -1,0 +1,1685 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>语音听写</title>
+    <link href="{{ url_for('static', filename='css/bootstrap.min.css') }}" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/font-awesome.min.css') }}">
+    <style>
+        :root {
+            --ink: #18212f;
+            --muted: #667085;
+            --line: #d8dee9;
+            --panel: #ffffff;
+            --paper: #f6f8fb;
+            --blue: #2563eb;
+            --cyan: #0891b2;
+            --green: #059669;
+            --amber: #d97706;
+            --red: #dc2626;
+        }
+
+        body {
+            margin: 0;
+            padding: 18px;
+            color: var(--ink);
+            background:
+                linear-gradient(180deg, rgba(37, 99, 235, 0.08), transparent 220px),
+                var(--paper);
+            font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+        }
+
+        .iat-shell {
+            max-width: 1180px;
+            margin: 0 auto;
+        }
+
+        .topbar {
+            display: flex;
+            justify-content: space-between;
+            gap: 16px;
+            align-items: center;
+            margin-bottom: 14px;
+        }
+
+        .topbar h1 {
+            margin: 0;
+            font-size: 1.35rem;
+            font-weight: 700;
+            letter-spacing: 0;
+        }
+
+        .service-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            min-height: 30px;
+            padding: 4px 10px;
+            border: 1px solid rgba(37, 99, 235, 0.2);
+            border-radius: 6px;
+            color: #1d4ed8;
+            background: rgba(37, 99, 235, 0.08);
+            font-size: 0.82rem;
+            white-space: nowrap;
+        }
+
+        .iat-tabs {
+            border-bottom: 1px solid var(--line);
+            gap: 4px;
+        }
+
+        .iat-tabs .nav-link {
+            color: var(--muted);
+            border: 1px solid transparent;
+            border-radius: 6px 6px 0 0;
+            padding: 10px 14px;
+            font-weight: 600;
+            transition: color 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+        }
+
+        .iat-tabs .nav-link.active {
+            color: #1d4ed8;
+            background: #eaf2ff;
+            border-color: #93c5fd #93c5fd var(--panel);
+            box-shadow: inset 0 3px 0 var(--blue);
+        }
+
+        .iat-panel {
+            transition: none;
+        }
+
+        .iat-panel.fade {
+            opacity: 1;
+        }
+
+        .workbench {
+            background: var(--panel);
+            border: 1px solid var(--line);
+            border-top: none;
+            border-radius: 0 0 8px 8px;
+            padding: 16px;
+            box-shadow: 0 10px 28px rgba(16, 24, 40, 0.08);
+        }
+
+        .controls-grid {
+            display: grid;
+            grid-template-columns: minmax(280px, 380px) 1fr;
+            gap: 16px;
+            align-items: stretch;
+        }
+
+        .control-panel,
+        .result-panel {
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            background: #fff;
+            min-width: 0;
+        }
+
+        .panel-heading {
+            min-height: 44px;
+            padding: 10px 12px;
+            border-bottom: 1px solid var(--line);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .panel-heading strong {
+            font-size: 0.95rem;
+        }
+
+        .panel-body {
+            padding: 12px;
+        }
+
+        .mode-toggle {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .mode-toggle input {
+            position: absolute;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .mode-toggle label {
+            min-height: 38px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            color: var(--muted);
+            background: #f9fafb;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.9rem;
+            transition: all 0.18s ease;
+        }
+
+        .mode-toggle input:checked + label {
+            border-color: rgba(37, 99, 235, 0.5);
+            color: var(--blue);
+            background: rgba(37, 99, 235, 0.08);
+        }
+
+        .status-line {
+            min-height: 34px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--muted);
+            font-size: 0.88rem;
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #98a2b3;
+            flex: 0 0 auto;
+        }
+
+        .status-ready .status-dot { background: var(--green); }
+        .status-busy .status-dot {
+            background: var(--amber);
+            animation: blink 1s infinite;
+        }
+        .status-error .status-dot { background: var(--red); }
+        .status-recording .status-dot {
+            background: var(--green);
+            box-shadow: 0 0 0 6px rgba(5, 150, 105, 0.12);
+            animation: pulse 1.2s infinite;
+        }
+
+        @keyframes blink {
+            50% { opacity: 0.45; }
+        }
+
+        @keyframes pulse {
+            50% { transform: scale(1.2); }
+        }
+
+        .volume-meter {
+            display: none;
+            height: 8px;
+            background: #eef2f7;
+            border-radius: 99px;
+            overflow: hidden;
+            margin-bottom: 12px;
+        }
+
+        .volume-fill {
+            width: 0;
+            height: 100%;
+            background: linear-gradient(90deg, var(--cyan), var(--green));
+            transition: width 0.08s linear;
+        }
+
+        .advanced-toggle {
+            width: 100%;
+            min-height: 34px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            background: #f9fafb;
+            color: var(--ink);
+            padding: 6px 10px;
+            font-weight: 600;
+        }
+
+        .actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin: 0;
+        }
+
+        .actions .btn {
+            min-height: 36px;
+        }
+
+        .result-box {
+            width: 100%;
+            height: 300px;
+            min-height: 220px;
+            overflow: auto;
+            border: none;
+            border-radius: 0;
+            padding: 14px;
+            color: #111827;
+            background:
+                linear-gradient(#ffffff, #ffffff) padding-box,
+                repeating-linear-gradient(180deg, transparent 0, transparent 31px, rgba(37, 99, 235, 0.08) 32px);
+            font-size: 1rem;
+            line-height: 2;
+            outline: none;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        .result-box:empty::before {
+            content: attr(data-placeholder);
+            color: #98a2b3;
+        }
+
+        .result-final {
+            color: #111827;
+            font-weight: 600;
+        }
+
+        .result-interim {
+            color: #94a3b8;
+            font-weight: 500;
+        }
+
+        .result-sentence {
+            min-height: 2em;
+        }
+
+        .result-box.result-flow-inline .result-sentence {
+            display: inline;
+            min-height: 0;
+        }
+
+        .result-box.result-flow-inline .result-final {
+            color: #111827;
+            font-weight: 600;
+        }
+
+        .result-box.result-flow-inline .result-interim {
+            color: #a8b4c7;
+            font-weight: 500;
+        }
+
+        .result-toolbar {
+            padding: 10px 12px;
+            border-bottom: 1px solid var(--line);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .raw-panel {
+            display: none;
+            border-top: 1px solid var(--line);
+        }
+
+        .batch-results {
+            display: none;
+            border-top: 1px solid var(--line);
+            padding: 12px;
+            background: #f8fafc;
+            max-height: 360px;
+            overflow: auto;
+        }
+
+        .file-result-card {
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            background: #fff;
+            margin-bottom: 10px;
+            overflow: hidden;
+        }
+
+        .file-result-head {
+            min-height: 36px;
+            padding: 8px 10px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            border-bottom: 1px solid var(--line);
+            font-size: 0.84rem;
+            font-weight: 700;
+        }
+
+        .file-result-meta {
+            color: var(--muted);
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .file-result-text {
+            width: 100%;
+            min-height: 88px;
+            border: none;
+            resize: vertical;
+            padding: 10px;
+            outline: none;
+            line-height: 1.7;
+            font-size: 0.92rem;
+        }
+
+        .raw-box {
+            width: 100%;
+            height: 180px;
+            min-height: 130px;
+            resize: vertical;
+            border: none;
+            padding: 12px;
+            background: #0f172a;
+            color: #d1e7ff;
+            font-family: Menlo, Consolas, monospace;
+            font-size: 0.78rem;
+            line-height: 1.55;
+            outline: none;
+        }
+
+        .subheading {
+            min-height: 34px;
+            padding: 8px 12px;
+            border-bottom: 1px solid var(--line);
+            color: var(--muted);
+            font-weight: 700;
+            font-size: 0.84rem;
+            background: #f9fafb;
+        }
+
+        .file-area,
+        .mic-area {
+            margin-bottom: 12px;
+        }
+
+        .form-label {
+            font-weight: 600;
+            font-size: 0.86rem;
+            margin-bottom: 4px;
+        }
+
+        .form-control,
+        .form-select {
+            border-radius: 6px;
+            border-color: var(--line);
+        }
+
+        .form-control:focus,
+        .form-select:focus {
+            border-color: var(--blue);
+            box-shadow: 0 0 0 0.18rem rgba(37, 99, 235, 0.12);
+        }
+
+        @media (max-width: 900px) {
+            body {
+                padding: 10px;
+            }
+            .topbar {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+            .controls-grid {
+                grid-template-columns: 1fr;
+            }
+            .result-box {
+                height: 340px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="iat-shell">
+        <div class="topbar">
+            <h1>语音听写</h1>
+            <span class="service-chip"><i class="fas fa-wave-square"></i> 在线 WebSocket 听写调试台</span>
+        </div>
+
+        <ul class="nav nav-tabs iat-tabs" id="iatTypeTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" id="standard-tab" data-bs-toggle="tab" data-bs-target="#standard-pane" type="button" role="tab" aria-controls="standard-pane" aria-selected="true">
+                    <i class="fas fa-microphone-alt"></i> 语音听写标准版本
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="zh-en-llm-tab" data-bs-toggle="tab" data-bs-target="#zh-en-llm-pane" type="button" role="tab" aria-controls="zh-en-llm-pane" aria-selected="false">
+                    <i class="fas fa-brain"></i> 中英大模型听写
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="multi-llm-tab" data-bs-toggle="tab" data-bs-target="#multi-llm-pane" type="button" role="tab" aria-controls="multi-llm-pane" aria-selected="false">
+                    <i class="fas fa-language"></i> 多语种大模型听写
+                </button>
+            </li>
+        </ul>
+
+        <div class="tab-content workbench" id="iatTypeTabContent">
+            <div class="tab-pane fade show active iat-panel" id="standard-pane" role="tabpanel" aria-labelledby="standard-tab"
+                 data-iat-type="standard" data-default-language="zh_cn" data-default-accent="mandarin" data-default-format="plain" data-default-eos="2000">
+            </div>
+            <div class="tab-pane fade iat-panel" id="zh-en-llm-pane" role="tabpanel" aria-labelledby="zh-en-llm-tab"
+                 data-iat-type="zh_en_llm" data-default-language="zh_cn" data-default-accent="mandarin" data-default-format="plain" data-default-eos="6000">
+            </div>
+            <div class="tab-pane fade iat-panel" id="multi-llm-pane" role="tabpanel" aria-labelledby="multi-llm-tab"
+                 data-iat-type="multi_llm" data-default-language="mul_cn" data-default-accent="mandarin" data-default-format="json" data-default-eos="6000">
+            </div>
+        </div>
+    </div>
+
+    <template id="iatPanelTemplate">
+        <div class="controls-grid">
+            <section class="control-panel">
+                <div class="panel-heading">
+                    <strong class="panel-title"></strong>
+                    <span class="badge text-bg-light type-badge"></span>
+                </div>
+                <div class="panel-body">
+                    <div class="mode-toggle">
+                        <div>
+                            <input type="radio" name="mode" value="file">
+                            <label><i class="fas fa-file-audio"></i> 文件识别</label>
+                        </div>
+                        <div>
+                            <input type="radio" name="mode" value="realtime" checked>
+                            <label><i class="fas fa-microphone"></i> 实时识别</label>
+                        </div>
+                    </div>
+
+                    <div class="file-area">
+                        <label class="form-label">音频文件（支持多选批量识别）</label>
+                        <input class="form-control audio-file" type="file" accept="audio/*,.pcm,.wav,.mp3,.m4a,.flac,.aac,.ogg,.webm" multiple>
+                        <div class="form-text file-count">未选择文件</div>
+                    </div>
+
+                    <div class="mic-area" style="display: none;">
+                        <div class="status-line status-ready">
+                            <span class="status-dot"></span>
+                            <span class="status-text">准备就绪</span>
+                        </div>
+                        <div class="volume-meter">
+                            <div class="volume-fill"></div>
+                        </div>
+                    </div>
+
+                    <div class="row g-2">
+                                <div class="col-12 field-standard field-zh-en-llm field-multi-llm continuous-conversation-control">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input continuous-conversation" type="checkbox" role="switch">
+                                <label class="form-check-label">持续对话</label>
+                            </div>
+                            <div class="form-text">开启后，单次会话在 60 秒结束时会自动快速重连；仅在手动停止后结束采集。</div>
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label">语言</label>
+                            <input class="form-control param-language" type="text">
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label">方言/口音</label>
+                            <input class="form-control param-accent" type="text">
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label">静默端点 eos</label>
+                            <input class="form-control param-eos" type="number" min="1000" max="60000" step="500">
+                        </div>
+                        <div class="col-sm-6 field-standard field-zh-en-llm">
+                            <label class="form-label">动态修正</label>
+                            <select class="form-select param-dwa">
+                                <option value="">关闭</option>
+                                <option value="wpgs">wpgs</option>
+                            </select>
+                        </div>
+                        <div class="col-sm-6 field-multi-llm">
+                            <label class="form-label">识别场景</label>
+                            <select class="form-select param-scene">
+                                <option value="multilingual">多语种识别</option>
+                                <option value="dialect">多方言免切换</option>
+                            </select>
+                        </div>
+                        <div class="col-sm-6 field-multi-llm">
+                            <label class="form-label">语种范围 ln</label>
+                            <input class="form-control param-ln" type="text" placeholder="如 zh_cn,en_us">
+                        </div>
+                        <div class="col-12 field-zh-en-llm field-multi-llm">
+                            <label class="form-label">热词</label>
+                            <textarea class="form-control param-hotwords" rows="2" placeholder="每行一个热词，或使用 | 分隔"></textarea>
+                            <div class="form-text field-zh-en-llm">中英大模型会自动生成 parameter.iat.dhw。</div>
+                            <div class="form-text field-multi-llm">用于多语种大模型会话热词调试。</div>
+                        </div>
+                        <div class="col-12 field-zh-en-llm">
+                            <div class="row g-2">
+                                <div class="col-sm-4">
+                                    <label class="form-label">热词编码</label>
+                                    <select class="form-select param-dhw-encoding">
+                                        <option value="utf-8">utf-8</option>
+                                        <option value="gb2312">gb2312</option>
+                                    </select>
+                                </div>
+                                <div class="col-sm-8">
+                                    <label class="form-label">应用级热词 res_id</label>
+                                    <input class="form-control param-res-id" type="text" placeholder="控制台热词资源 ID，如 hot_words">
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label">会话热词请求预览</label>
+                                    <input class="form-control hotword-preview" type="text" readonly placeholder="parameter.iat.dhw 将在这里预览">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-text mt-2 field-zh-en-llm">
+                        音频帧状态 header.status 由服务自动发送：0 首帧、1 中间帧、2 最后一帧。
+                    </div>
+
+                    <button class="advanced-toggle mt-3" type="button" data-bs-toggle="collapse">
+                        <span><i class="fas fa-sliders-h"></i> 高级参数</span>
+                        <i class="fas fa-chevron-down"></i>
+                    </button>
+                    <div class="collapse advanced-panel mt-2">
+                        <div class="row g-2">
+                            <div class="col-sm-6 field-standard field-zh-en-llm">
+                                <label class="form-label">领域 domain</label>
+                                <input class="form-control param-domain" type="text" value="iat" readonly>
+                            </div>
+                            <div class="col-sm-6 field-standard">
+                                <label class="form-label">标点 ptt</label>
+                                <select class="form-select param-ptt">
+                                    <option value="">默认</option>
+                                    <option value="1">开启</option>
+                                    <option value="0">关闭</option>
+                                </select>
+                            </div>
+                            <div class="col-sm-6 field-standard">
+                                <label class="form-label">中英筛选 pcm</label>
+                                <select class="form-select param-pcm">
+                                    <option value="">默认</option>
+                                    <option value="1">开启</option>
+                                    <option value="0">关闭</option>
+                                </select>
+                            </div>
+                            <div class="col-sm-6 field-standard field-zh-en-llm">
+                                <label class="form-label">中英文筛选 ltc</label>
+                                <select class="form-select param-ltc">
+                                    <option value="1">1 - 不筛选（默认）</option>
+                                    <option value="2">2 - 只出中文</option>
+                                    <option value="3">3 - 只出英文</option>
+                                </select>
+                            </div>
+                            <div class="col-sm-6 field-standard">
+                                <label class="form-label">数字规整 nunum</label>
+                                <select class="form-select param-nunum">
+                                    <option value="">默认</option>
+                                    <option value="1">开启</option>
+                                    <option value="0">关闭</option>
+                                </select>
+                            </div>
+                            <div class="col-sm-6 field-standard">
+                                <label class="form-label">返回语言 rlang</label>
+                                <select class="form-select param-rlang">
+                                    <option value="">默认</option>
+                                    <option value="zh-cn">简体中文</option>
+                                    <option value="zh-hk">繁体香港</option>
+                                </select>
+                            </div>
+                            <div class="col-sm-6 field-standard">
+                                <label class="form-label">候选词 nbest</label>
+                                <input class="form-control param-nbest" type="number" min="1" max="5" placeholder="1-5">
+                            </div>
+                            <div class="col-sm-6 field-standard">
+                                <label class="form-label">多候选 wbest</label>
+                                <input class="form-control param-wbest" type="number" min="1" max="5" placeholder="1-5">
+                            </div>
+                            <div class="col-sm-6 field-standard field-zh-en-llm field-multi-llm">
+                                <label class="form-label">句子级帧对齐 vinfo</label>
+                                <select class="form-select param-vinfo">
+                                    <option value="">默认</option>
+                                    <option value="1">开启</option>
+                                    <option value="0">关闭</option>
+                                </select>
+                            </div>
+                            <div class="col-sm-6 field-zh-en-llm field-multi-llm">
+                                <label class="form-label">结果格式</label>
+                                <select class="form-select param-result-format">
+                                    <option value="plain">plain</option>
+                                    <option value="json">json</option>
+                                </select>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label">替换词设置</label>
+                                <textarea class="form-control param-replace-words" rows="2" placeholder="每行一个，格式：被替换词:替换词"></textarea>
+                            </div>
+                            <div class="col-12">
+                                <div class="form-check">
+                                    <input class="form-check-input param-global-replace" type="checkbox">
+                                    <label class="form-check-label">启用全局替换</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {% if show_global_api_config %}
+                    <button class="advanced-toggle mt-2 auth-toggle" type="button" data-bs-toggle="collapse">
+                        <span><i class="fas fa-key"></i> 鉴权与服务地址覆盖</span>
+                        <i class="fas fa-chevron-down"></i>
+                    </button>
+                    <div class="collapse auth-panel mt-2">
+                        <div class="row g-2">
+                            <div class="col-12">
+                                <label class="form-label">Endpoint</label>
+                                <input class="form-control param-endpoint" type="text" placeholder="默认使用该能力文档地址">
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label">APP ID</label>
+                                <input class="form-control param-appid" type="text" autocomplete="off" placeholder="为空时使用首页全局配置或 .env">
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label">API Key</label>
+                                <input class="form-control param-api-key" type="text" autocomplete="off" placeholder="为空时使用首页全局配置或 .env">
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label">API Secret</label>
+                                <input class="form-control param-api-secret" type="password" autocomplete="off" placeholder="为空时使用首页全局配置或 .env">
+                            </div>
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+            </section>
+
+            <section class="result-panel">
+                <div class="panel-heading">
+                    <strong>识别结果</strong>
+                    <span class="status-line status-ready result-status" style="min-height: auto;">
+                        <span class="status-dot"></span>
+                        <span class="status-text">准备就绪</span>
+                    </span>
+                </div>
+                <div class="result-toolbar">
+                    <div class="actions">
+                        <button type="button" class="btn btn-primary start-btn">
+                            <i class="fas fa-play"></i> 开始
+                        </button>
+                        <button type="button" class="btn btn-danger stop-btn" disabled>
+                            <i class="fas fa-stop"></i> 停止
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary clear-btn">
+                            <i class="fas fa-trash"></i> 清空
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary copy-btn">
+                            <i class="fas fa-copy"></i> 复制
+                        </button>
+                    </div>
+                    <div class="form-check form-switch m-0">
+                        <input class="form-check-input raw-toggle" type="checkbox">
+                        <label class="form-check-label">显示原始返回</label>
+                    </div>
+                </div>
+                <div class="subheading">当前识别结果</div>
+                <div class="result-box" contenteditable="true" spellcheck="false" data-placeholder="识别结果将在这里实时呈现"></div>
+                <div class="batch-results">
+                    <div class="subheading" style="margin: -12px -12px 12px;">批量文件结果</div>
+                    <div class="batch-list"></div>
+                </div>
+                <div class="raw-panel">
+                    <div class="subheading">引擎原始返回</div>
+                    <textarea class="raw-box" spellcheck="false" readonly></textarea>
+                </div>
+            </section>
+        </div>
+    </template>
+
+    <script src="{{ url_for('static', filename='js/bootstrap.bundle.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/socket.io.min.js') }}"></script>
+    <script>
+        class IatWorkbench {
+            constructor(panel) {
+                this.panel = panel;
+                this.type = panel.dataset.iatType;
+                this.defaultLanguage = panel.dataset.defaultLanguage;
+                this.defaultAccent = panel.dataset.defaultAccent;
+                this.defaultFormat = panel.dataset.defaultFormat;
+                this.defaultEos = panel.dataset.defaultEos;
+                this.titleMap = {
+                    standard: '语音听写标准版本',
+                    zh_en_llm: '中英大模型听写',
+                    multi_llm: '多语种大模型听写'
+                };
+                this.socket = IatWorkbench.sharedSocket || io({
+                    path: '/kfpt/socket.io',
+                    transports: ['polling'],
+                    upgrade: false
+                });
+                IatWorkbench.sharedSocket = this.socket;
+                this.abortController = null;
+                this.mediaStream = null;
+                this.audioContext = null;
+                this.processor = null;
+                this.analyser = null;
+                this.microphone = null;
+                this.audioBuffer = [];
+                this.isRunning = false;
+                this.pendingRealtime = false;
+                this.continuousConversation = false;
+                this.continuousHistory = false;
+                this.realtimeParams = null;
+                this.activeRealtimeSessionId = '';
+                this.reconnectTimer = null;
+                this.reconnectInFlight = false;
+                this.reconnectAudioQueue = [];
+                this.currentSessionFinalSentences = [];
+                this.mode = 'realtime';
+                this.activeFilePrefix = '';
+                this.activeFileText = '';
+                this.activeFileCard = null;
+                this.resultFinalSentences = [];
+                this.resultCurrentText = '';
+                this.currentSessionFinalSentences = [];
+                this.continuousHistory = this.continuousConversation;
+
+                this.render();
+                this.bindSocket();
+                this.bindEvents();
+                this.updateMode();
+            }
+
+            render() {
+                const template = document.getElementById('iatPanelTemplate');
+                this.panel.appendChild(template.content.cloneNode(true));
+                this.$ = (selector) => this.panel.querySelector(selector);
+                this.$$('.mode-toggle input').forEach(input => {
+                    input.name = `${this.type}-mode`;
+                    const label = input.nextElementSibling;
+                    input.id = `${this.type}-${input.value}`;
+                    label.setAttribute('for', input.id);
+                });
+                this.$('.panel-title').textContent = this.titleMap[this.type];
+                this.$('.type-badge').textContent = this.type;
+                this.$('.param-language').value = this.defaultLanguage;
+                this.$('.param-accent').value = this.defaultAccent;
+                this.$('.param-result-format').value = this.defaultFormat;
+                this.$('.param-eos').value = this.defaultEos;
+                this.$('.param-domain').value = this.type === 'standard' ? 'iat' : 'slm';
+                if (this.type === 'zh_en_llm') {
+                    this.$('.param-language').value = 'zh_cn';
+                    this.$('.param-accent').value = 'mandarin';
+                    this.$('.param-language').readOnly = true;
+                    this.$('.param-accent').readOnly = true;
+                    this.$('.param-dwa').value = 'wpgs';
+                }
+                this.$('.param-scene').value = 'multilingual';
+                this.$('.advanced-toggle').setAttribute('data-bs-target', `#${this.type}-advanced`);
+                this.$('.advanced-panel').id = `${this.type}-advanced`;
+                const authToggle = this.$('.auth-toggle');
+                const authPanel = this.$('.auth-panel');
+                if (authToggle) authToggle.setAttribute('data-bs-target', `#${this.type}-auth`);
+                if (authPanel) authPanel.id = `${this.type}-auth`;
+                this.updateParamVisibility();
+                this.updateHotwordPreview();
+            }
+
+            $$(selector) {
+                return [...this.panel.querySelectorAll(selector)];
+            }
+
+            bindEvents() {
+                this.$$('.mode-toggle input').forEach(input => {
+                    input.addEventListener('change', () => {
+                        if (!input.checked) return;
+                        if (this.isRunning) this.stop();
+                        this.mode = input.value;
+                        this.updateMode();
+                    });
+                });
+                this.$('.start-btn').addEventListener('click', () => this.start());
+                this.$('.stop-btn').addEventListener('click', () => this.stop());
+                this.$('.clear-btn').addEventListener('click', () => {
+                    this.clearResults();
+                    this.setStatus('ready', '准备就绪');
+                });
+                this.$('.copy-btn').addEventListener('click', () => this.copyResult());
+                this.$('.raw-toggle').addEventListener('change', () => this.updateRawPanel());
+                this.$('.audio-file').addEventListener('change', () => this.updateFileCount());
+                this.$('.param-scene').addEventListener('change', () => this.applyScenePreset());
+                ['.param-hotwords', '.param-dhw-encoding', '.param-res-id'].forEach(selector => {
+                    const el = this.$(selector);
+                    if (!el) return;
+                    el.addEventListener('input', () => this.updateHotwordPreview());
+                    el.addEventListener('change', () => this.updateHotwordPreview());
+                });
+
+                document.querySelectorAll('#iatTypeTabs button[data-bs-toggle="tab"]').forEach(tab => {
+                    tab.addEventListener('hide.bs.tab', event => {
+                        const target = event.target.getAttribute('data-bs-target');
+                        if (target && this.panel.matches(target) && this.isRunning) {
+                            this.stop();
+                        }
+                    });
+                });
+            }
+
+            bindSocket() {
+                this.socket.on('iat_connected', data => {
+                    if (!this.isOwnSocketEvent(data)) return;
+                    this.isRunning = true;
+                    this.pendingRealtime = false;
+                    this.reconnectInFlight = false;
+                    this.flushReconnectAudio();
+                    this.setStatus('recording', '识别中');
+                    this.$('.start-btn').disabled = true;
+                    this.$('.stop-btn').disabled = false;
+                });
+                this.socket.on('iat_result', data => {
+                    if (!this.isOwnSocketEvent(data)) return;
+                    this.renderRecognitionResult(data);
+                });
+                this.socket.on('iat_raw', data => {
+                    if (!this.isOwnSocketEvent(data)) return;
+                    if (data && data.raw) this.appendRaw(data.raw);
+                });
+                this.socket.on('iat_error', data => {
+                    if (!this.isOwnSocketEvent(data)) return;
+                    if (this.shouldRetryContinuousError(data)) {
+                        this.scheduleContinuousReconnect('会话结束，正在快速重连');
+                        return;
+                    }
+                    this.setStatus('error', data?.error || '识别失败');
+                    this.stopContinuousConversation();
+                    this.isRunning = false;
+                    this.pendingRealtime = false;
+                    this.stopLocalAudio();
+                    this.resetButtons();
+                });
+                this.socket.on('iat_stopped', data => {
+                    if (!this.isOwnSocketEvent(data)) return;
+                    if (this.shouldContinueConversation()) {
+                        this.scheduleContinuousReconnect('单次会话结束，正在续接');
+                        return;
+                    }
+                    this.isRunning = false;
+                    this.pendingRealtime = false;
+                    this.stopLocalAudio();
+                    this.resetButtons();
+                    this.setStatus('ready', '已停止');
+                });
+                this.socket.on('iat_disconnected', data => {
+                    if (!this.isOwnSocketEvent(data)) return;
+                    if (this.shouldContinueConversation()) {
+                        this.scheduleContinuousReconnect('会话已结束，正在快速重连');
+                        return;
+                    }
+                    this.isRunning = false;
+                    this.pendingRealtime = false;
+                    if (this.mode === 'realtime') {
+                        this.stopLocalAudio();
+                        this.resetButtons();
+                    }
+                });
+            }
+
+            isOwnSocketEvent(data) {
+                if (data && data.iat_type && data.iat_type !== this.type) return false;
+                if (data && data.client_session_id) {
+                    return data.client_session_id === this.activeRealtimeSessionId;
+                }
+                return IatWorkbench.activeType === this.type;
+            }
+
+            supportsContinuousConversation() {
+                return ['standard', 'zh_en_llm', 'multi_llm'].includes(this.type);
+            }
+
+            shouldContinueConversation() {
+                return this.continuousConversation && this.mode === 'realtime' && this.isRunning;
+            }
+
+            shouldRetryContinuousError(data) {
+                if (!this.shouldContinueConversation()) return false;
+                if (data?.retryable === true) return true;
+                if (data?.retryable === false) return false;
+                const message = String(data?.error || '').toLowerCase();
+                const fatalMarkers = [
+                    '缺少鉴权', '授权', '鉴权', 'licc failed', 'param validate',
+                    '参数', 'appid', 'api key', 'api secret', '10005', '10006',
+                    '10010', '10110', '11200', '401', '403'
+                ];
+                return !fatalMarkers.some(marker => message.includes(marker));
+            }
+
+            stopContinuousConversation() {
+                this.continuousConversation = false;
+                this.realtimeParams = null;
+                this.reconnectInFlight = false;
+                this.reconnectAudioQueue = [];
+                if (this.reconnectTimer) {
+                    window.clearTimeout(this.reconnectTimer);
+                    this.reconnectTimer = null;
+                }
+            }
+
+            scheduleContinuousReconnect(statusText) {
+                if (!this.shouldContinueConversation() || this.reconnectInFlight) return;
+                this.commitCurrentInterim();
+                this.pendingRealtime = true;
+                this.reconnectInFlight = true;
+                this.currentSessionFinalSentences = [];
+                this.setStatus('busy', statusText);
+                this.reconnectTimer = window.setTimeout(() => {
+                    this.reconnectTimer = null;
+                    if (!this.shouldContinueConversation()) {
+                        this.reconnectInFlight = false;
+                        return;
+                    }
+                    IatWorkbench.activeType = this.type;
+                    this.startUpstreamSession();
+                }, 250);
+            }
+
+            queueReconnectAudio(chunk) {
+                this.reconnectAudioQueue.push(chunk);
+                if (this.reconnectAudioQueue.length > 250) this.reconnectAudioQueue.shift();
+            }
+
+            emitAudioChunk(chunk) {
+                this.socket.emit('iat_audio', {
+                    audio: this.bytesToBase64(chunk),
+                    sample_rate: 16000
+                });
+            }
+
+            flushReconnectAudio() {
+                if (!this.reconnectAudioQueue.length) return;
+                const queuedChunks = this.reconnectAudioQueue;
+                this.reconnectAudioQueue = [];
+                queuedChunks.forEach(chunk => this.emitAudioChunk(chunk));
+            }
+
+            startUpstreamSession() {
+                this.activeRealtimeSessionId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+                IatWorkbench.activeType = this.type;
+                this.socket.emit('iat_start', {
+                    ...this.realtimeParams,
+                    client_session_id: this.activeRealtimeSessionId
+                });
+            }
+
+            updateMode() {
+                const isFile = this.mode === 'file';
+                this.$('.file-area').style.display = isFile ? 'block' : 'none';
+                this.$('.mic-area').style.display = isFile ? 'none' : 'block';
+                const continuousControl = this.$('.continuous-conversation-control');
+                if (continuousControl) {
+                    continuousControl.style.display = !isFile && this.supportsContinuousConversation() ? '' : 'none';
+                }
+                this.$('.start-btn').innerHTML = isFile
+                    ? '<i class="fas fa-file-audio"></i> 开始文件识别'
+                    : '<i class="fas fa-microphone"></i> 开始实时识别';
+            }
+
+            updateRawPanel() {
+                this.$('.raw-panel').style.display = this.$('.raw-toggle').checked ? 'block' : 'none';
+            }
+
+            updateFileCount() {
+                const files = this.selectedFiles();
+                this.$('.file-count').textContent = files.length
+                    ? `已选择 ${files.length} 个文件`
+                    : '未选择文件';
+            }
+
+            selectedFiles() {
+                return Array.from(this.$('.audio-file').files || []);
+            }
+
+            collectParams() {
+                const global = this.getGlobalCredentials();
+                // 鉴权覆盖输入框仅在 SHOW_GLOBAL_API_CONFIG 开启时存在，需判空
+                const authVal = (sel) => this.$(sel)?.value.trim() || '';
+                const ltcValue = this.$('.param-ltc').value;
+                return {
+                    iat_type: this.type,
+                    appid: authVal('.param-appid') || global.appid,
+                    api_key: authVal('.param-api-key') || global.apiKey,
+                    api_secret: authVal('.param-api-secret') || global.apiSecret,
+                    endpoint: authVal('.param-endpoint'),
+                    domain: this.$('.param-domain').value.trim(),
+                    language: this.effectiveLanguage(),
+                    accent: this.effectiveAccent(),
+                    eos: this.$('.param-eos').value.trim(),
+                    dwa: this.$('.param-dwa').value,
+                    result_format: this.effectiveResultFormat(),
+                    ptt: this.$('.param-ptt').value,
+                    pcm: this.$('.param-pcm').value,
+                    ltc: ltcValue ? Number(ltcValue) : '',
+                    rlang: this.$('.param-rlang').value,
+                    vinfo: this.$('.param-vinfo').value,
+                    nunum: this.$('.param-nunum').value,
+                    nbest: this.$('.param-nbest').value.trim(),
+                    wbest: this.$('.param-wbest').value.trim(),
+                    dhw: '',
+                    dhw_encoding: this.$('.param-dhw-encoding')?.value || 'utf-8',
+                    hotwords: this.normalizedHotwords(),
+                    replaceWords: this.$('.param-replace-words').value.trim(),
+                    globalReplace: this.$('.param-global-replace').checked ? 'true' : 'false',
+                    res_id: this.$('.param-res-id')?.value.trim() || '',
+                    ln: this.$('.param-ln').value.trim()
+                };
+            }
+
+            normalizedHotwords() {
+                const raw = this.$('.param-hotwords')?.value.trim() || '';
+                if (!raw) return '';
+                try {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed)) {
+                        return parsed.map(word => String(word).trim()).filter(Boolean).join('|');
+                    }
+                } catch (_error) {}
+                return raw
+                    .replace(/\r/g, '\n')
+                    .split('\n')
+                    .flatMap(line => line.split('|'))
+                    .map(word => word.trim())
+                    .filter(Boolean)
+                    .join('|');
+            }
+
+            buildDhwValue(params) {
+                const source = params || {};
+                const encoding = source.dhw_encoding || this.$('.param-dhw-encoding')?.value || 'utf-8';
+                const hotwords = source.hotwords !== undefined ? source.hotwords : this.normalizedHotwords();
+                return hotwords ? `${encoding};${hotwords}` : '';
+            }
+
+            updateHotwordPreview() {
+                const preview = this.$('.hotword-preview');
+                if (!preview) return;
+                const params = {
+                    dhw_encoding: this.$('.param-dhw-encoding')?.value || 'utf-8',
+                    hotwords: this.normalizedHotwords()
+                };
+                const dhw = this.buildDhwValue(params);
+                preview.value = dhw ? `parameter.iat.dhw = ${dhw}` : '';
+                preview.classList.toggle('is-invalid', Boolean(dhw && dhw.length > 1024));
+            }
+
+            applyScenePreset() {
+                if (this.type !== 'multi_llm') return;
+                if (this.$('.param-scene').value === 'dialect') {
+                    this.$('.param-language').value = 'zh_cn';
+                    this.$('.param-accent').value = 'mulacc';
+                    this.$('.param-result-format').value = 'json';
+                    this.$('.param-ln').value = '';
+                } else {
+                    this.$('.param-language').value = this.defaultLanguage;
+                    this.$('.param-accent').value = this.defaultAccent;
+                    this.$('.param-result-format').value = this.defaultFormat;
+                }
+            }
+
+            effectiveLanguage() {
+                if (this.type === 'multi_llm' && this.$('.param-scene').value === 'dialect') {
+                    return 'zh_cn';
+                }
+                return this.$('.param-language').value.trim();
+            }
+
+            effectiveAccent() {
+                if (this.type === 'multi_llm' && this.$('.param-scene').value === 'dialect') {
+                    return 'mulacc';
+                }
+                return this.$('.param-accent').value.trim();
+            }
+
+            effectiveResultFormat() {
+                if (this.type === 'multi_llm' && this.$('.param-scene').value === 'dialect') {
+                    return 'json';
+                }
+                return this.$('.param-result-format').value;
+            }
+
+            updateParamVisibility() {
+                const className = this.type.replace(/_/g, '-');
+                this.$$('[class*="field-"]').forEach(field => {
+                    field.style.display = field.classList.contains(`field-${className}`) ? '' : 'none';
+                });
+            }
+
+            getGlobalCredentials() {
+                try {
+                    const doc = parent && parent.document ? parent.document : null;
+                    return {
+                        appid: doc?.getElementById('global_appid')?.value?.trim() || '',
+                        apiKey: doc?.getElementById('global_api_key')?.value?.trim() || '',
+                        apiSecret: doc?.getElementById('global_api_secret')?.value?.trim() || ''
+                    };
+                } catch (_error) {
+                    return { appid: '', apiKey: '', apiSecret: '' };
+                }
+            }
+
+            validateCredentials(params) {
+                const dhw = this.buildDhwValue(params);
+                if (this.type === 'zh_en_llm' && dhw && dhw.length > 1024) {
+                    this.setStatus('error', '会话热词 dhw 超过 1024 字符');
+                    return false;
+                }
+                return true;
+            }
+
+            start() {
+                if (this.mode === 'file') {
+                    this.startFile();
+                } else {
+                    this.startRealtime();
+                }
+            }
+
+            async startFile() {
+                const files = this.selectedFiles();
+                if (!files.length) {
+                    this.setStatus('error', '请选择音频文件');
+                    return;
+                }
+                const params = this.collectParams();
+                if (!this.validateCredentials(params)) return;
+
+                this.clearResults();
+                this.appendRequestPreview(params);
+                this.abortController = new AbortController();
+                this.isRunning = true;
+                this.$('.start-btn').disabled = true;
+                this.$('.stop-btn').disabled = false;
+                this.setStatus('busy', `批量识别中 0/${files.length}`);
+
+                try {
+                    this.prepareBatchResults(files);
+                    for (let index = 0; index < files.length; index++) {
+                        if (!this.isRunning) break;
+                        const file = files[index];
+                        this.setStatus('busy', `正在识别 ${index + 1}/${files.length}: ${file.name}`);
+                        this.appendFileHeader(file, index + 1, files.length);
+                        await this.transcribeOneFile(file, params);
+                    }
+                    this.setStatus('ready', files.length > 1 ? '批量文件识别完成' : '文件识别完成');
+                } catch (error) {
+                    if (error.name === 'AbortError') {
+                        this.setStatus('ready', '已停止');
+                    } else {
+                        this.setStatus('error', error.message);
+                    }
+                } finally {
+                    this.isRunning = false;
+                    this.abortController = null;
+                    this.resetButtons();
+                }
+            }
+
+            async transcribeOneFile(file, params) {
+                this.activeFileText = '';
+                const formData = new FormData();
+                Object.entries(params).forEach(([key, value]) => formData.append(key, value));
+                formData.append('audio', file);
+                if (this.$('.raw-toggle').checked) formData.append('raw_debug', '1');
+
+                const response = await fetch('/kfpt/api/iat/file', {
+                    method: 'POST',
+                    body: formData,
+                    signal: this.abortController.signal
+                });
+
+                if (!response.ok) {
+                    const contentType = response.headers.get('content-type') || '';
+                    if (contentType.includes('application/json')) {
+                        const data = await response.json();
+                        throw new Error(`${file.name}: ${data.error || '文件识别请求失败'}`);
+                    }
+                    throw new Error(`${file.name}: 文件识别请求失败`);
+                }
+
+                if (this.$('.raw-toggle').checked) {
+                    await this.readNdjsonResponse(response);
+                } else {
+                    const reader = response.body.getReader();
+                    const decoder = new TextDecoder();
+                    while (true) {
+                        const { value, done } = await reader.read();
+                        if (done) break;
+                        this.appendText(decoder.decode(value, { stream: true }));
+                    }
+                    const tail = decoder.decode();
+                    if (tail) this.appendText(tail);
+                }
+                this.updateFileResultCard(this.activeFileText || '', '完成');
+                this.appendText('\n');
+            }
+
+            appendFileHeader(file, index, total) {
+                const size = file.size ? `${(file.size / 1024 / 1024).toFixed(2)} MB` : '未知大小';
+                this.activeFilePrefix = `\n===== [${index}/${total}] ${file.name} (${size}) =====\n`;
+                this.activeFileCard = this.createFileResultCard(file, index, total, size);
+                this.appendText(this.activeFilePrefix);
+                if (this.$('.raw-toggle').checked) {
+                    this.appendRaw(JSON.stringify({
+                        type: 'file_start',
+                        index,
+                        total,
+                        name: file.name,
+                        size: file.size
+                    }));
+                }
+            }
+
+            prepareBatchResults(files) {
+                const batchResults = this.$('.batch-results');
+                const batchList = this.$('.batch-list');
+                batchList.innerHTML = '';
+                batchResults.style.display = files.length ? 'block' : 'none';
+            }
+
+            createFileResultCard(file, index, total, size) {
+                const card = document.createElement('div');
+                card.className = 'file-result-card';
+                card.innerHTML = `
+                    <div class="file-result-head">
+                        <span>${this.escapeHtml(file.name)}</span>
+                        <span class="file-result-meta">等待中 · ${index}/${total} · ${size}</span>
+                    </div>
+                    <textarea class="file-result-text" spellcheck="false"></textarea>
+                `;
+                this.$('.batch-list').appendChild(card);
+                return card;
+            }
+
+            updateFileResultCard(text, statusText) {
+                if (!this.activeFileCard) return;
+                const textarea = this.activeFileCard.querySelector('.file-result-text');
+                const meta = this.activeFileCard.querySelector('.file-result-meta');
+                textarea.value = text;
+                textarea.scrollTop = textarea.scrollHeight;
+                if (statusText) meta.textContent = statusText;
+            }
+
+            escapeHtml(value) {
+                return String(value)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            }
+
+            async readNdjsonResponse(response) {
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+                let buffer = '';
+                while (true) {
+                    const { value, done } = await reader.read();
+                    if (done) break;
+                    buffer += decoder.decode(value, { stream: true });
+                    const lines = buffer.split('\n');
+                    buffer = lines.pop() || '';
+                    for (const line of lines) {
+                        this.handleFileEventLine(line);
+                    }
+                }
+                buffer += decoder.decode();
+                if (buffer.trim()) this.handleFileEventLine(buffer);
+            }
+
+            handleFileEventLine(line) {
+                if (!line.trim()) return;
+                try {
+                    const event = JSON.parse(line);
+                    if (event.type === 'raw' && event.raw) this.appendRaw(event.raw);
+                    if (event.type === 'result') this.renderRecognitionResult(event);
+                    if (event.type === 'error') throw new Error(event.error || '文件识别失败');
+                } catch (error) {
+                    if (error instanceof SyntaxError) {
+                        this.appendRaw(line);
+                        return;
+                    }
+                    throw error;
+                }
+            }
+
+            async startRealtime() {
+                const params = this.collectParams();
+                if (!this.validateCredentials(params)) return;
+
+                try {
+                    this.clearResults();
+                    this.continuousConversation = this.supportsContinuousConversation() && this.$('.continuous-conversation').checked;
+                    this.continuousHistory = this.continuousConversation;
+                    this.realtimeParams = params;
+                    this.appendRequestPreview(params);
+                    this.setStatus('busy', '请求麦克风权限');
+                    const stream = await this.requestMicrophoneStream();
+                    this.mediaStream = stream;
+                    this.setupAudio(stream);
+                    this.isRunning = true;
+                    this.pendingRealtime = true;
+                    this.startUpstreamSession();
+                    this.$('.start-btn').disabled = true;
+                    this.$('.stop-btn').disabled = false;
+                    this.setStatus('busy', '连接听写服务');
+                } catch (error) {
+                    this.setStatus('error', this.microphoneError(error));
+                    this.stopContinuousConversation();
+                    this.stopLocalAudio();
+                    this.resetButtons();
+                }
+            }
+
+            setupAudio(stream) {
+                this.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                this.analyser = this.audioContext.createAnalyser();
+                this.analyser.fftSize = 256;
+                this.microphone = this.audioContext.createMediaStreamSource(stream);
+                this.processor = this.audioContext.createScriptProcessor(1024, 1, 1);
+                this.audioBuffer = [];
+
+                this.microphone.connect(this.analyser);
+                this.microphone.connect(this.processor);
+                this.processor.connect(this.audioContext.destination);
+
+                this.processor.onaudioprocess = event => {
+                    if (!this.isRunning) return;
+                    const input = event.inputBuffer.getChannelData(0);
+                    const pcm = this.to16kPcm(input, this.audioContext.sampleRate);
+                    this.audioBuffer.push(...pcm);
+                    while (this.audioBuffer.length >= 1280) {
+                        const chunk = new Uint8Array(this.audioBuffer.splice(0, 1280));
+                        if (this.continuousConversation && this.pendingRealtime) {
+                            this.queueReconnectAudio(chunk);
+                        } else {
+                            this.emitAudioChunk(chunk);
+                        }
+                    }
+                };
+                this.startVolumeMeter();
+            }
+
+            to16kPcm(float32, sourceRate) {
+                const targetRate = 16000;
+                const ratio = sourceRate / targetRate;
+                const outputLength = Math.max(1, Math.round(float32.length / ratio));
+                const output = new Int16Array(outputLength);
+                for (let i = 0; i < outputLength; i++) {
+                    const sourceIndex = Math.min(float32.length - 1, Math.round(i * ratio));
+                    const sample = Math.max(-1, Math.min(1, float32[sourceIndex]));
+                    output[i] = sample < 0 ? sample * 0x8000 : sample * 0x7fff;
+                }
+                return new Uint8Array(output.buffer);
+            }
+
+            bytesToBase64(bytes) {
+                let binary = '';
+                for (let i = 0; i < bytes.length; i++) {
+                    binary += String.fromCharCode(bytes[i]);
+                }
+                return btoa(binary);
+            }
+
+            startVolumeMeter() {
+                const meter = this.$('.volume-meter');
+                const fill = this.$('.volume-fill');
+                meter.style.display = 'block';
+                const data = new Uint8Array(this.analyser.frequencyBinCount);
+                const update = () => {
+                    if (!this.mediaStream) return;
+                    this.analyser.getByteFrequencyData(data);
+                    const avg = data.reduce((sum, value) => sum + value, 0) / data.length;
+                    fill.style.width = `${Math.min(100, (avg / 255) * 100)}%`;
+                    requestAnimationFrame(update);
+                };
+                update();
+            }
+
+            stop() {
+                if (this.mode === 'file') {
+                    if (this.abortController) this.abortController.abort();
+                    this.isRunning = false;
+                    this.resetButtons();
+                    this.setStatus('ready', '已停止');
+                    return;
+                }
+                this.stopContinuousConversation();
+                this.socket.emit('iat_stop');
+                this.stopLocalAudio();
+                this.isRunning = false;
+                this.pendingRealtime = false;
+                this.resetButtons();
+                this.setStatus('ready', '已停止');
+            }
+
+            stopLocalAudio() {
+                if (this.processor) {
+                    this.processor.disconnect();
+                    this.processor.onaudioprocess = null;
+                    this.processor = null;
+                }
+                if (this.microphone) {
+                    this.microphone.disconnect();
+                    this.microphone = null;
+                }
+                if (this.audioContext) {
+                    this.audioContext.close();
+                    this.audioContext = null;
+                }
+                if (this.mediaStream) {
+                    this.mediaStream.getTracks().forEach(track => track.stop());
+                    this.mediaStream = null;
+                }
+                this.$('.volume-meter').style.display = 'none';
+                this.$('.volume-fill').style.width = '0';
+                this.audioBuffer = [];
+            }
+
+            requestMicrophoneStream(options) {
+                const audioOptions = options || {
+                    audio: {
+                        channelCount: 1,
+                        echoCancellation: true,
+                        noiseSuppression: true
+                    }
+                };
+
+                if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                    return navigator.mediaDevices.getUserMedia(audioOptions);
+                }
+
+                const legacyGetUserMedia = navigator.getUserMedia ||
+                    navigator.webkitGetUserMedia ||
+                    navigator.mozGetUserMedia ||
+                    navigator.msGetUserMedia;
+
+                if (legacyGetUserMedia) {
+                    return new Promise((resolve, reject) => {
+                        legacyGetUserMedia.call(navigator, audioOptions, resolve, reject);
+                    });
+                }
+
+                return Promise.reject(new Error('当前访问环境不支持麦克风采集。请使用 HTTPS，或通过 localhost/127.0.0.1 访问本页面。'));
+            }
+
+            microphoneError(error) {
+                if (error.name === 'NotAllowedError') return '麦克风权限被拒绝';
+                if (error.name === 'NotFoundError') return '未找到麦克风设备';
+                if (error.name === 'NotReadableError') return '麦克风被占用';
+                if (error.message) return error.message;
+                return error.message || '麦克风不可用';
+            }
+
+            appendText(text) {
+                const box = this.$('.result-box');
+                const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 24;
+                box.textContent += text;
+                if (nearBottom) box.scrollTop = box.scrollHeight;
+            }
+
+            clearResults() {
+                this.$('.result-box').innerHTML = '';
+                this.$('.raw-box').value = '';
+                this.$('.batch-list').innerHTML = '';
+                this.$('.batch-results').style.display = 'none';
+                this.activeFilePrefix = '';
+                this.activeFileText = '';
+                this.activeFileCard = null;
+                this.resultFinalSentences = [];
+                this.resultCurrentText = '';
+            }
+
+            renderRecognitionResult(data) {
+                if (!data) return;
+                if (this.mode !== 'file' && (Array.isArray(data.final_sentences) || data.current_text !== undefined)) {
+                    this.renderRealtimeSegments(data);
+                    return;
+                }
+                if (data.full_text) {
+                    if (this.mode === 'file') {
+                        this.replaceActiveFileResult(data.full_text);
+                    } else {
+                        this.replaceCurrentResult(data.full_text);
+                    }
+                } else if (data.text) {
+                    if (this.mode === 'file') this.activeFileText += data.text;
+                    this.appendText(data.text);
+                    if (this.mode === 'file') this.updateFileResultCard(this.activeFileText, '识别中');
+                }
+            }
+
+            renderRealtimeSegments(data) {
+                const sessionFinalSentences = Array.isArray(data.final_sentences)
+                    ? data.final_sentences
+                    : (data.final_text ? [data.final_text] : []);
+                const currentText = data.current_text || '';
+                if (this.continuousHistory) {
+                    const previous = this.currentSessionFinalSentences;
+                    const keepsPreviousPrefix = previous.length <= sessionFinalSentences.length &&
+                        previous.every((text, index) => text === sessionFinalSentences[index]);
+                    if (!keepsPreviousPrefix) this.currentSessionFinalSentences = [];
+                    const newSentences = sessionFinalSentences.slice(this.currentSessionFinalSentences.length);
+                    this.resultFinalSentences.push(...newSentences);
+                    this.currentSessionFinalSentences = sessionFinalSentences;
+                } else {
+                    this.resultFinalSentences = sessionFinalSentences;
+                }
+                this.resultCurrentText = currentText;
+
+                this.renderRealtimeText(this.resultFinalSentences, currentText);
+            }
+
+            commitCurrentInterim() {
+                if (!this.resultCurrentText) return;
+                this.resultFinalSentences.push(this.resultCurrentText);
+                this.resultCurrentText = '';
+                this.renderRealtimeText(this.resultFinalSentences, '');
+            }
+
+            renderRealtimeText(finalSentences, currentText) {
+                const box = this.$('.result-box');
+                const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 24;
+                const useInlineFlow = this.type === 'zh_en_llm';
+
+                const renderSentence = (text, state) => {
+                    const tag = useInlineFlow ? 'span' : 'div';
+                    return `<${tag} class="result-sentence ${state}">${this.escapeHtml(text)}</${tag}>`;
+                };
+                const html = [
+                    ...finalSentences.map(text => renderSentence(text, 'result-final')),
+                    currentText ? renderSentence(currentText, 'result-interim') : ''
+                ].join('');
+
+                box.classList.toggle('result-flow-inline', useInlineFlow);
+                box.innerHTML = html;
+                if (nearBottom) box.scrollTop = box.scrollHeight;
+            }
+
+            replaceActiveFileResult(text) {
+                const box = this.$('.result-box');
+                const current = box.textContent;
+                const prefixIndex = current.lastIndexOf(this.activeFilePrefix);
+                const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 24;
+                if (this.activeFilePrefix && prefixIndex >= 0) {
+                    box.textContent = current.slice(0, prefixIndex) + this.activeFilePrefix + text;
+                } else {
+                    box.textContent = current + text;
+                }
+                this.activeFileText = text;
+                this.updateFileResultCard(text, '识别中');
+                if (nearBottom) box.scrollTop = box.scrollHeight;
+            }
+
+            replaceCurrentResult(text) {
+                const box = this.$('.result-box');
+                const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 24;
+                box.textContent = text;
+                if (nearBottom) box.scrollTop = box.scrollHeight;
+            }
+
+            appendRaw(raw) {
+                if (!this.$('.raw-toggle').checked) return;
+                const box = this.$('.raw-box');
+                const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 24;
+                let formatted = raw;
+                try {
+                    formatted = JSON.stringify(JSON.parse(raw), null, 2);
+                } catch (_error) {}
+                box.value += (box.value ? '\n\n' : '') + formatted;
+                if (nearBottom) box.scrollTop = box.scrollHeight;
+            }
+
+            appendRequestPreview(params) {
+                if (this.type !== 'zh_en_llm') return;
+                const dhw = this.buildDhwValue(params);
+                if (!dhw && !params.res_id) return;
+                const preview = {
+                    type: 'request_preview',
+                    header: {
+                        res_id: params.res_id || undefined
+                    },
+                    parameter: {
+                        iat: {
+                            domain: params.domain,
+                            language: params.language,
+                            accent: params.accent,
+                            dhw: dhw || undefined
+                        }
+                    }
+                };
+                this.appendRaw(JSON.stringify(preview));
+            }
+
+            async copyResult() {
+                await navigator.clipboard.writeText(this.$('.result-box').innerText);
+                const button = this.$('.copy-btn');
+                const old = button.innerHTML;
+                button.innerHTML = '<i class="fas fa-check"></i> 已复制';
+                setTimeout(() => { button.innerHTML = old; }, 1400);
+            }
+
+            resetButtons() {
+                this.$('.start-btn').disabled = false;
+                this.$('.stop-btn').disabled = true;
+            }
+
+            setStatus(kind, text) {
+                const className = {
+                    ready: 'status-line status-ready',
+                    busy: 'status-line status-busy',
+                    recording: 'status-line status-recording',
+                    error: 'status-line status-error'
+                }[kind] || 'status-line';
+                [this.$('.mic-area .status-line'), this.$('.result-status')].forEach(el => {
+                    if (!el) return;
+                    el.className = el.classList.contains('result-status')
+                        ? `${className} result-status`
+                        : className;
+                    el.querySelector('.status-text').textContent = text;
+                });
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            document.querySelectorAll('.iat-panel').forEach(panel => new IatWorkbench(panel));
+        });
+    </script>
+</body>
+</html>

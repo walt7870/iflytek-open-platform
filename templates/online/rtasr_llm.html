@@ -1,0 +1,1158 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>实时转写（大模型版）</title>
+    <link href="{{ url_for('static', filename='css/bootstrap.min.css') }}" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/font-awesome.min.css') }}">
+    <style>
+        /* 继承统一颜色主题 */
+        :root {
+            --primary-color: #4f46e5;
+            --primary-light: #6366f1;
+            --primary-dark: #3730a3;
+            --secondary-color: #06b6d4;
+            --secondary-light: #0891b2;
+            --accent-color: #10b981;
+            --accent-light: #34d399;
+            --warning-color: #f59e0b;
+            --danger-color: #ef4444;
+            --success-color: #10b981;
+            --info-color: #3b82f6;
+            --light-bg: #f8fafc;
+            --card-bg: #ffffff;
+            --border-color: #e2e8f0;
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --text-muted: #94a3b8;
+        }
+
+        body {
+            padding-top: 20px;
+            padding-bottom: 20px;
+            background-color: var(--light-bg);
+            color: var(--text-primary);
+        }
+        .card {
+            margin-bottom: 20px;
+            border: 1px solid var(--border-color);
+            box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+            border-radius: 12px;
+            background-color: var(--card-bg);
+        }
+
+        .card-header {
+            background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%);
+            border-bottom: 1px solid var(--border-color);
+            border-radius: 12px 12px 0 0 !important;
+            color: white;
+        }
+
+        .card-header h3 {
+            color: white !important;
+            font-weight: 600;
+        }
+
+        .recording {
+            background-color: var(--danger-color);
+            animation: pulse 1.5s infinite;
+        }
+        @keyframes pulse {
+            0% {
+                box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7);
+            }
+            70% {
+                box-shadow: 0 0 0 10px rgba(239, 68, 68, 0);
+            }
+            100% {
+                box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
+            }
+        }
+        .result-text {
+            min-height: 200px;
+            max-height: 400px;
+            overflow-y: auto;
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 15px;
+            font-size: 16px;
+            line-height: 1.6;
+        }
+        .interim-result {
+            color: var(--text-secondary);
+            font-style: italic;
+        }
+        .final-result {
+            color: var(--text-primary);
+            font-weight: 500;
+        }
+
+        .sentence-result {
+            margin: 8px 0;
+            padding: 12px;
+            border-radius: 8px;
+            border-left: 4px solid;
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            transition: all 0.3s ease;
+            background-color: #f8f9fa;
+        }
+
+        .sentence-content {
+            flex: 1;
+        }
+
+        .language-badge {
+            display: inline-block;
+            margin-right: 8px;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            background-color: #e2e8f0;
+            color: #475569;
+            vertical-align: middle;
+        }
+
+        .role-badge {
+            display: inline-block;
+            margin-right: 8px;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            background-color: #dbeafe;
+            color: #1e40af;
+            vertical-align: middle;
+        }
+
+        /* 临时结果的特殊样式 */
+        .interim-result.sentence-result {
+            opacity: 0.7;
+            font-style: italic;
+            border-style: dashed;
+            border-color: var(--text-secondary);
+        }
+
+        /* 最终结果的样式 */
+        .final-result.sentence-result {
+            border-style: solid;
+            border-color: var(--success-color);
+            background-color: #f0fdf4; /* 浅绿色背景 */
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+        .status-disconnected {
+            background-color: var(--danger-color);
+        }
+        .status-connecting {
+            background-color: #ffc107;
+        }
+        .status-connected {
+            background-color: #28a745;
+        }
+        .status-recording {
+            background-color: #dc3545;
+            animation: blink 1s infinite;
+        }
+        @keyframes blink {
+            0%, 50% { opacity: 1; }
+            51%, 100% { opacity: 0.3; }
+        }
+        .volume-meter {
+            width: 100%;
+            height: 20px;
+            background-color: #e9ecef;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-top: 10px;
+        }
+        .volume-bar {
+            height: 100%;
+            background: linear-gradient(to right, #28a745, #ffc107, #dc3545);
+            width: 0%;
+            transition: width 0.1s ease;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-md-10">
+                <div class="card">
+                    <div class="card-header bg-primary text-white">
+                        <h3 class="mb-0">实时转写（大模型版）</h3>
+                    </div>
+                    <div class="card-body">
+                        <div class="alert alert-warning" id="permissionAlert" style="display: none;">
+                            <i class="fas fa-exclamation-triangle"></i>
+                            <strong>麦克风权限说明：</strong><br>
+                            1. 请确保您的设备有麦克风并且工作正常<br>
+                            2. 首次访问时，浏览器会在地址栏显示麦克风权限请求，请点击"允许"<br>
+                        </div>
+
+                        <!-- 配置参数 -->
+                        <div class="card mb-3">
+                            <div class="card-header bg-light text-dark" style="cursor: pointer;" data-bs-toggle="collapse" data-bs-target="#configPanel">
+                                <h6 class="mb-0"><i class="fas fa-cog"></i> 参数配置 (点击展开/收起)</h6>
+                            </div>
+                            <div class="collapse" id="configPanel">
+                                <div class="card-body">
+                                    <div class="row g-3">
+                                        <!-- 业务参数 -->
+                                        <div class="col-md-3">
+                                            <label class="form-label" title="lang">语种 (lang)</label>
+                                            <select class="form-select" id="langSelect">
+                                                <option value="autominor" selected>小语种 (autominor)</option>
+                                                <option value="autodialect">中英+方言 (autodialect)</option>
+                                                <option value="cn">中文 (cn)</option>
+                                                <option value="en">英文 (en)</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <label class="form-label" title="pd">领域 (pd)</label>
+                                            <select class="form-select" id="pdSelect">
+                                                <option value="" selected>通用</option>
+                                                <option value="court">法庭 (court)</option>
+                                                <option value="edu">教育 (edu)</option>
+                                                <option value="finance">金融 (finance)</option>
+                                                <option value="medical">医疗 (medical)</option>
+                                                <option value="tech">科技 (tech)</option>
+                                                <option value="sport">体育 (sport)</option>
+                                                <option value="gov">政府 (gov)</option>
+                                                <option value="game">游戏 (game)</option>
+                                                <option value="ecom">电商 (ecom)</option>
+                                                <option value="mil">军事 (mil)</option>
+                                                <option value="com">企业 (com)</option>
+                                                <option value="life">生活 (life)</option>
+                                                <option value="ent">娱乐 (ent)</option>
+                                                <option value="culture">人文历史 (culture)</option>
+                                                <option value="car">汽车 (car)</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <label class="form-label" title="role_type">角色分离 (role_type)</label>
+                                            <select class="form-select" id="roleTypeSelect">
+                                                <option value="0" selected>关闭 (0)</option>
+                                                <option value="2">开启 (2)</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <label class="form-label" title="eng_punc">标点过滤 (eng_punc)</label>
+                                            <select class="form-select" id="puncSelect">
+                                                <option value="" selected>默认 (显示)</option>
+                                                <option value="0">过滤 (0)</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <label class="form-label" title="eng_vad_mdn">远近场 (eng_vad_mdn)</label>
+                                            <select class="form-select" id="vadMdnSelect">
+                                                <option value="1" selected>远场 (1)</option>
+                                                <option value="2">近场 (2)</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="d-flex justify-content-between align-items-center">
+                                                <label class="form-label" title="feature_ids">注册声纹 (feature_ids)</label>
+                                                <a href="#" id="openVoiceprintManager" class="small">管理声纹</a>
+                                            </div>
+                                            <select class="form-select" id="featureIdsSelect" multiple size="3" aria-describedby="featureIdsHelp"></select>
+                                            <div class="form-text" id="featureIdsHelp">选择声纹后自动启用 role_type=2；按 Ctrl/⌘ 可多选。</div>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <label class="form-label" title="eng_spk_match">仅匹配声纹库角色</label>
+                                            <select class="form-select" id="engSpkMatchSelect" disabled>
+                                                <option value="0" selected>关闭 (0)</option>
+                                                <option value="1">开启 (1)</option>
+                                            </select>
+                                            <div class="form-text">对应 eng_spk_match，仅选择声纹时生效。</div>
+                                        </div>
+                                    </div>
+                                    {% if show_global_api_config %}
+                                    <hr>
+                                    <div class="row g-3">
+                                        <div class="col-md-4">
+                                            <label class="form-label" title="RTASR_LLM_APP_ID">AppId</label>
+                                            <input type="text" class="form-control" id="rtasrLlmAppId" autocomplete="off" placeholder="为空时使用 .env">
+                                        </div>
+                                        <div class="col-md-4">
+                                            <label class="form-label" title="RTASR_LLM_ACCESS_KEY_ID">APIKey / AccessKeyId</label>
+                                            <input type="text" class="form-control" id="rtasrLlmAccessKeyId" autocomplete="off" placeholder="为空时使用 .env">
+                                        </div>
+                                        <div class="col-md-4">
+                                            <label class="form-label" title="RTASR_LLM_ACCESS_KEY_SECRET">APISecret / AccessKeySecret</label>
+                                            <input type="password" class="form-control" id="rtasrLlmAccessKeySecret" autocomplete="off" placeholder="为空时使用 .env">
+                                        </div>
+                                        <div class="col-12">
+                                            <button type="button" class="btn btn-sm btn-outline-primary" id="saveRtasrLlmCreds">
+                                                <i class="fas fa-save"></i> 保存大模型凭证
+                                            </button>
+                                        </div>
+                                    </div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 模式选择 -->
+                        <ul class="nav nav-tabs mb-3" id="modeTab" role="tablist">
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link active" id="mic-tab" data-bs-toggle="tab" data-bs-target="#mic-pane" type="button" role="tab">
+                                    <i class="fas fa-microphone"></i> 麦克风录音
+                                </button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link" id="file-tab" data-bs-toggle="tab" data-bs-target="#file-pane" type="button" role="tab">
+                                    <i class="fas fa-file-audio"></i> 音频文件上传
+                                </button>
+                            </li>
+                        </ul>
+
+                        <div class="tab-content mb-3" id="modeTabContent">
+                            <!-- 麦克风模式 -->
+                            <div class="tab-pane fade show active" id="mic-pane" role="tabpanel">
+                                <!-- 状态显示 -->
+                                <div class="mb-3">
+                                    <div class="d-flex align-items-center">
+                                        <span class="status-indicator status-disconnected" id="statusIndicator"></span>
+                                        <span id="statusText">未连接</span>
+                                    </div>
+                                </div>
+
+                                <!-- 控制按钮 -->
+                                <div class="mb-3">
+                                    <button type="button" class="btn btn-success" id="startBtn">
+                                        <i class="fas fa-microphone"></i> 开始识别
+                                    </button>
+                                    <button type="button" class="btn btn-danger" id="stopBtn" disabled>
+                                        <i class="fas fa-stop"></i> 停止识别
+                                    </button>
+                                    <button type="button" class="btn btn-secondary" id="clearBtn">
+                                        <i class="fas fa-trash"></i> 清空结果
+                                    </button>
+                                </div>
+
+                                <!-- 音量指示器 -->
+                                <div class="mb-3" id="volumeContainer" style="display: none;">
+                                    <label class="form-label">音量指示</label>
+                                    <div class="volume-meter">
+                                        <div class="volume-bar" id="volumeBar"></div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 文件模式 -->
+                            <div class="tab-pane fade" id="file-pane" role="tabpanel">
+                                <div class="mb-3">
+                                    <label for="audioFile" class="form-label">选择音频文件 (支持pcm, wav等格式)</label>
+                                    <input class="form-control" type="file" id="audioFile" accept=".pcm,.wav,.mp3">
+                                    <div class="form-text">建议使用采样率16k、位长16bit的音频文件。文件将被模拟为实时流发送。</div>
+                                </div>
+
+                                <!-- 文件上传状态 -->
+                                <div class="mb-3">
+                                    <div class="d-flex align-items-center">
+                                        <span class="status-indicator status-disconnected" id="fileStatusIndicator"></span>
+                                        <span id="fileStatusText">未开始</span>
+                                    </div>
+                                    <div class="progress mt-2" style="height: 5px; display: none;" id="fileProgressContainer">
+                                        <div class="progress-bar" role="progressbar" id="fileProgressBar" style="width: 0%"></div>
+                                    </div>
+                                </div>
+
+                                <div class="mb-3">
+                                    <button type="button" class="btn btn-primary" id="startFileBtn">
+                                        <i class="fas fa-play"></i> 开始文件识别
+                                    </button>
+                                    <button type="button" class="btn btn-danger" id="stopFileBtn" disabled>
+                                        <i class="fas fa-stop"></i> 停止文件识别
+                                    </button>
+                                    <button type="button" class="btn btn-secondary" id="clearFileBtn">
+                                        <i class="fas fa-trash"></i> 清空结果
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 转写结果 -->
+                <div class="card">
+                    <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">转写结果</h5>
+                        <button class="btn btn-sm btn-light" id="copyBtn">
+                            <i class="fas fa-copy"></i> 复制到剪贴板
+                        </button>
+                    </div>
+                    <div class="card-body">
+                        <div id="resultText" class="result-text">
+                            <div class="text-muted text-center">等待开始转写...</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/bootstrap.bundle.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/socket.io.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/voiceprint-store.js') }}"></script>
+    <script>
+        class RtasrLlmTranscription {
+            constructor() {
+                this.socket = null;
+                this.mediaRecorder = null;
+                this.audioContext = null;
+                this.processor = null;
+                this.source = null;
+                this.isRecording = false;
+                this.isConnected = false;
+                this.finalResults = [];
+                this.interimResult = '';
+
+                // 文件模式相关状态
+                this.fileReader = null;
+                this.isFileProcessing = false;
+                this.fileAudioContext = null;
+                this.fileSendTimer = null;
+                this.isUpstreamReady = false;
+                this.micPcmBuffer = new Uint8Array(0);
+                this.audioSendQueue = [];
+                this.audioSendTimer = null;
+
+                this.initElements();
+                this.bindEvents();
+                this.initSocketIO();
+            }
+
+            initElements() {
+                // 麦克风模式元素
+                this.startBtn = document.getElementById('startBtn');
+                this.stopBtn = document.getElementById('stopBtn');
+                this.clearBtn = document.getElementById('clearBtn');
+                this.copyBtn = document.getElementById('copyBtn');
+                this.statusIndicator = document.getElementById('statusIndicator');
+                this.statusText = document.getElementById('statusText');
+                this.resultText = document.getElementById('resultText');
+                this.volumeContainer = document.getElementById('volumeContainer');
+                this.volumeBar = document.getElementById('volumeBar');
+
+                // 文件模式元素
+                this.fileInput = document.getElementById('audioFile');
+                this.startFileBtn = document.getElementById('startFileBtn');
+                this.stopFileBtn = document.getElementById('stopFileBtn');
+                this.clearFileBtn = document.getElementById('clearFileBtn');
+                this.fileStatusIndicator = document.getElementById('fileStatusIndicator');
+                this.fileStatusText = document.getElementById('fileStatusText');
+                this.fileProgressContainer = document.getElementById('fileProgressContainer');
+                this.fileProgressBar = document.getElementById('fileProgressBar');
+
+                // 参数配置元素
+                this.langSelect = document.getElementById('langSelect');
+                this.pdSelect = document.getElementById('pdSelect');
+                this.roleTypeSelect = document.getElementById('roleTypeSelect');
+                this.vadMdnSelect = document.getElementById('vadMdnSelect');
+                this.puncSelect = document.getElementById('puncSelect');
+                this.featureIdsSelect = document.getElementById('featureIdsSelect');
+                this.engSpkMatchSelect = document.getElementById('engSpkMatchSelect');
+                this.openVoiceprintManager = document.getElementById('openVoiceprintManager');
+                this.appIdInput = document.getElementById('rtasrLlmAppId');
+                this.accessKeyIdInput = document.getElementById('rtasrLlmAccessKeyId');
+                this.accessKeySecretInput = document.getElementById('rtasrLlmAccessKeySecret');
+                this.saveCredsBtn = document.getElementById('saveRtasrLlmCreds');
+            }
+
+            bindEvents() {
+                // 麦克风模式事件
+                this.startBtn.addEventListener('click', () => this.startRecording());
+                this.stopBtn.addEventListener('click', () => this.stopRecording());
+                this.clearBtn.addEventListener('click', () => this.clearResults());
+                this.copyBtn.addEventListener('click', () => this.copyResults());
+
+                // 文件模式事件
+                this.startFileBtn.addEventListener('click', () => this.startFileRecognition());
+                this.stopFileBtn.addEventListener('click', () => this.stopFileRecognition());
+                this.clearFileBtn.addEventListener('click', () => this.clearResults());
+                if (this.saveCredsBtn) this.saveCredsBtn.addEventListener('click', () => this.saveCredentials());
+                this.featureIdsSelect.addEventListener('change', () => this.syncVoiceprintControls());
+                this.roleTypeSelect.addEventListener('change', () => this.syncVoiceprintControls());
+                this.openVoiceprintManager.addEventListener('click', (event) => {
+                    event.preventDefault();
+                    try { window.top.location.hash = '#voiceprint'; } catch (error) { window.location.href = '/kfpt/voiceprint'; }
+                });
+                window.addEventListener('storage', (event) => {
+                    if (event.key === XfVoiceprintStore.STORAGE_KEY) this.refreshVoiceprints();
+                });
+                window.addEventListener('xfyun:voiceprints-changed', () => this.refreshVoiceprints());
+                window.addEventListener('focus', () => this.refreshVoiceprints());
+                this.refreshVoiceprints();
+            }
+
+            refreshVoiceprints() {
+                const selected = new Set(Array.from(this.featureIdsSelect.selectedOptions).map(option => option.value));
+                const items = XfVoiceprintStore.getAll();
+                this.featureIdsSelect.innerHTML = '';
+                if (!items.length) {
+                    const option = new Option('暂无声纹，请先到声纹管理页注册', '', false, false);
+                    option.disabled = true;
+                    this.featureIdsSelect.add(option);
+                } else {
+                    items.forEach(item => {
+                        const option = new Option(`${item.name} · ${item.featureId}`, item.featureId, false, selected.has(item.featureId));
+                        this.featureIdsSelect.add(option);
+                    });
+                }
+                this.syncVoiceprintControls();
+            }
+
+            syncVoiceprintControls() {
+                const hasVoiceprints = Array.from(this.featureIdsSelect.selectedOptions).some(option => option.value);
+                if (hasVoiceprints) this.roleTypeSelect.value = '2';
+                this.engSpkMatchSelect.disabled = !hasVoiceprints;
+                if (!hasVoiceprints) this.engSpkMatchSelect.value = '0';
+            }
+
+            async initCredentials() {
+                // 鉴权输入框仅在 SHOW_GLOBAL_API_CONFIG 开启时存在
+                if (!this.appIdInput) return;
+                this.appIdInput.value = localStorage.getItem('RTASR_LLM_APPID') || '';
+                this.accessKeyIdInput.value = localStorage.getItem('RTASR_LLM_ACCESS_KEY_ID') || '';
+                this.accessKeySecretInput.value = localStorage.getItem('RTASR_LLM_ACCESS_KEY_SECRET') || '';
+
+                try {
+                    const resp = await fetch('/kfpt/api/rtasr_llm/credentials');
+                    if (!resp.ok) return;
+                    const creds = await resp.json();
+                    if (!this.appIdInput.value && creds.appId) this.appIdInput.value = creds.appId;
+                    if (!this.accessKeyIdInput.value && creds.accessKeyId) this.accessKeyIdInput.value = creds.accessKeyId;
+                } catch (err) {
+                    console.warn('加载 RTASR LLM 凭证失败:', err);
+                }
+            }
+
+            saveCredentials() {
+                if (!this.appIdInput) return;
+                localStorage.setItem('RTASR_LLM_APPID', this.appIdInput.value.trim());
+                localStorage.setItem('RTASR_LLM_ACCESS_KEY_ID', this.accessKeyIdInput.value.trim());
+                localStorage.setItem('RTASR_LLM_ACCESS_KEY_SECRET', this.accessKeySecretInput.value.trim());
+                this.updateStatus('disconnected', '大模型凭证已保存');
+                this.updateFileStatus('disconnected', '大模型凭证已保存');
+            }
+
+            startUpstream(params) {
+                return new Promise((resolve, reject) => {
+                    const timer = setTimeout(() => {
+                        reject(new Error('连接确认超时，请检查后端是否返回 Socket.IO ack'));
+                    }, 15000);
+                    this.socket.emit('rtasr_llm_start', { params: params }, (resp) => {
+                        clearTimeout(timer);
+                        if (resp && resp.success) {
+                            this.isUpstreamReady = true;
+                            resolve(resp);
+                        } else {
+                            reject(new Error((resp && resp.message) || '实时转写服务连接失败'));
+                        }
+                    });
+                });
+            }
+
+            buildStartParams() {
+                const featureIds = Array.from(this.featureIdsSelect.selectedOptions)
+                    .map(option => option.value).filter(Boolean);
+                const params = {
+                    lang: this.langSelect.value,
+                    pd: this.pdSelect.value || null,
+                    role_type: this.roleTypeSelect.value,
+                    eng_vad_mdn: this.vadMdnSelect.value,
+                    eng_punc: this.puncSelect.value || null
+                };
+
+                if (featureIds.length) {
+                    params.role_type = '2';
+                    params.feature_ids = featureIds.join(',');
+                    params.eng_spk_match = this.engSpkMatchSelect.value;
+                }
+
+                const appId = this.appIdInput?.value.trim() || '';
+                const accessKeyId = this.accessKeyIdInput?.value.trim() || '';
+                const accessKeySecret = this.accessKeySecretInput?.value.trim() || '';
+
+                if (appId) params.appId = appId;
+                if (accessKeyId) params.accessKeyId = accessKeyId;
+                if (accessKeySecret) params.accessKeySecret = accessKeySecret;
+                return params;
+            }
+
+            initSocketIO() {
+                // 初始化SocketIO连接，使用kfpt路径前缀
+                this.socket = io({
+                    path: '/kfpt/socket.io',
+                    transports: ['websocket', 'polling'],
+                    upgrade: true
+                });
+
+                // 监听连接事件
+                this.socket.on('connect', () => {
+                    console.log('SocketIO连接已建立');
+                    this.emitClientInfo('socket_connect');
+                    this.updateStatus('disconnected', '准备就绪');
+                });
+
+                this.socket.io.on('upgrade', () => {
+                    this.emitClientInfo('socket_upgrade');
+                });
+
+                this.socket.on('disconnect', () => {
+                    console.log('SocketIO连接已断开');
+                    this.isConnected = false;
+                    this.updateStatus('disconnected', '连接断开');
+                    if (this.isRecording) {
+                        this.stopRecording();
+                    }
+                });
+
+                // 监听转写结果
+                this.socket.on('rtasr_llm_result', (data) => {
+                    this.handleResult(data);
+                });
+
+                // 监听错误信息
+                this.socket.on('rtasr_llm_error', (data) => {
+                    console.error('Error:', data);
+                    this.appendError(data.error || '未知错误');
+                    if (this.isRecording) {
+                        this.stopRecording();
+                    }
+                    if (this.isFileProcessing) {
+                        this.stopFileRecognition();
+                    }
+                });
+
+                this.socket.on('rtasr_llm_stopped', () => {
+                     console.log('Server confirmed stop');
+                });
+            }
+
+            emitClientInfo(stage) {
+                if (!this.socket || !this.socket.connected) return;
+                const transport = this.socket.io && this.socket.io.engine && this.socket.io.engine.transport
+                    ? this.socket.io.engine.transport.name
+                    : 'unknown';
+                this.socket.emit('rtasr_llm_client_info', {
+                    stage,
+                    transport,
+                    location: window.location.href,
+                    userAgent: navigator.userAgent
+                });
+            }
+
+            async startRecording() {
+                try {
+                    const params = this.buildStartParams();
+
+                    // 请求麦克风权限
+                    const stream = await navigator.mediaDevices.getUserMedia({
+                        audio: {
+                            channelCount: { ideal: 1 },
+                            sampleRate: { ideal: 16000 },
+                            echoCancellation: false,
+                            noiseSuppression: false,
+                            autoGainControl: false
+                        }
+                    });
+
+                    this.isRecording = true;
+                    this.isConnected = true;
+                    this.updateStatus('connecting', '正在连接...');
+                    this.startBtn.disabled = true;
+                    this.stopBtn.disabled = false;
+                    this.volumeContainer.style.display = 'block';
+                    this.isUpstreamReady = false;
+                    this.micPcmBuffer = new Uint8Array(0);
+                    this.audioSendQueue = [];
+                    this.stopAudioSendTimer();
+
+                    // 处理音频流
+                    this.audioContext = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+                    if (this.audioContext.state === 'suspended') {
+                        await this.audioContext.resume();
+                    }
+                    params.client_audio_sample_rate = this.audioContext.sampleRate;
+                    params.client_target_sample_rate = 16000;
+                    this.emitClientInfo('recording_start');
+                    this.source = this.audioContext.createMediaStreamSource(stream);
+
+                    // 创建ScriptProcessorNode用于获取原始音频数据
+                    // 缓冲区大小4096，1输入通道，1输出通道
+                    this.processor = this.audioContext.createScriptProcessor(4096, 1, 1);
+
+                    this.source.connect(this.processor);
+                    this.processor.connect(this.audioContext.destination);
+
+                    this.processor.onaudioprocess = (e) => {
+                        if (!this.isRecording || !this.isUpstreamReady) return;
+
+                        const inputData = e.inputBuffer.getChannelData(0);
+
+                        // 计算音量用于显示
+                        this.updateVolumeMeter(inputData);
+
+                        // 浏览器可能仍以48k采样，显式重采样到服务端声明的16k。
+                        const pcmInput = this.resampleTo16k(inputData, this.audioContext.sampleRate);
+                        const pcmData = this.floatTo16BitPCM(pcmInput);
+                        this.appendMicPcmAndSend(new Uint8Array(pcmData));
+                    };
+
+                    // 保存流引用以便停止
+                    this.mediaStream = stream;
+
+                    // 上游连接 ready 后才开始推首帧，避免服务端 started 后空闲超时。
+                    await this.startUpstream(params);
+                    this.startAudioSendTimer();
+                    this.updateStatus('connected', '正在识别...');
+
+                } catch (err) {
+                    console.error('启动录音失败:', err);
+                    if (this.isRecording) this.stopRecording();
+                    document.getElementById('permissionAlert').style.display = 'block';
+                    this.updateStatus('disconnected', '启动失败: ' + err.message);
+                }
+            }
+
+            stopRecording() {
+                if (!this.isRecording) return;
+
+                this.isRecording = false;
+                this.startBtn.disabled = false;
+                this.stopBtn.disabled = true;
+                this.volumeContainer.style.display = 'none';
+                this.volumeBar.style.width = '0%';
+
+                // 停止音频处理
+                if (this.processor) {
+                    this.processor.disconnect();
+                    this.source.disconnect();
+                    this.processor = null;
+                    this.source = null;
+                }
+
+                if (this.audioContext) {
+                    this.audioContext.close();
+                    this.audioContext = null;
+                }
+
+                if (this.mediaStream) {
+                    this.mediaStream.getTracks().forEach(track => track.stop());
+                    this.mediaStream = null;
+                }
+
+                if (this.micPcmBuffer.length > 0) {
+                    const tail = new Uint8Array(1280);
+                    tail.set(this.micPcmBuffer);
+                    this.enqueueAudioFrame(tail);
+                    this.micPcmBuffer = new Uint8Array(0);
+                }
+
+                const waitMs = Math.min(2000, Math.max(120, this.audioSendQueue.length * 40 + 120));
+                setTimeout(() => {
+                    this.stopAudioSendTimer();
+                    this.isUpstreamReady = false;
+                    this.socket.emit('rtasr_llm_stop');
+                }, waitMs);
+                this.updateStatus('disconnected', '识别结束');
+            }
+
+            appendMicPcmAndSend(bytes) {
+                const merged = new Uint8Array(this.micPcmBuffer.length + bytes.length);
+                merged.set(this.micPcmBuffer, 0);
+                merged.set(bytes, this.micPcmBuffer.length);
+
+                let offset = 0;
+                while (merged.length - offset >= 1280) {
+                    this.enqueueAudioFrame(merged.slice(offset, offset + 1280));
+                    offset += 1280;
+                }
+                this.micPcmBuffer = merged.slice(offset);
+            }
+
+            enqueueAudioFrame(bytes) {
+                this.audioSendQueue.push(bytes);
+                this.startAudioSendTimer();
+            }
+
+            startAudioSendTimer() {
+                if (this.audioSendTimer) return;
+                this.audioSendTimer = setInterval(() => {
+                    if (!this.isUpstreamReady && this.audioSendQueue.length === 0) {
+                        this.stopAudioSendTimer();
+                        return;
+                    }
+                    const frame = this.audioSendQueue.shift();
+                    if (frame) {
+                        this.sendAudioFrame(frame);
+                    }
+                }, 40);
+            }
+
+            stopAudioSendTimer() {
+                if (this.audioSendTimer) {
+                    clearInterval(this.audioSendTimer);
+                    this.audioSendTimer = null;
+                }
+                this.audioSendQueue = [];
+            }
+
+            resampleTo16k(inputData, sourceRate) {
+                const targetRate = 16000;
+                if (!sourceRate || Math.abs(sourceRate - targetRate) < 1) {
+                    return inputData;
+                }
+
+                const ratio = sourceRate / targetRate;
+                const outputLength = Math.max(1, Math.floor(inputData.length / ratio));
+                const output = new Float32Array(outputLength);
+
+                for (let i = 0; i < outputLength; i++) {
+                    const sourceIndex = i * ratio;
+                    const leftIndex = Math.floor(sourceIndex);
+                    const rightIndex = Math.min(leftIndex + 1, inputData.length - 1);
+                    const fraction = sourceIndex - leftIndex;
+                    output[i] = inputData[leftIndex] + (inputData[rightIndex] - inputData[leftIndex]) * fraction;
+                }
+
+                return output;
+            }
+
+            async startFileRecognition() {
+                const file = this.fileInput.files[0];
+                if (!file) {
+                    alert('请先选择音频文件');
+                    return;
+                }
+
+                try {
+                    const params = this.buildStartParams();
+                    this.updateFileStatus('processing', '正在准备音频...');
+                    const pcmBytes = await this.prepareFilePcmBytes(file);
+
+                    this.isFileProcessing = true;
+                    this.startFileBtn.disabled = true;
+                    this.stopFileBtn.disabled = false;
+                    this.fileProgressContainer.style.display = 'flex';
+                    this.fileProgressBar.style.width = '0%';
+
+                    this.updateFileStatus('connecting', '正在连接...');
+                    await this.startUpstream(params);
+                    this.updateFileStatus('connected', '正在上传识别...');
+
+                    const chunkSize = 1280;
+                    let offset = 0;
+
+                    const sendChunk = () => {
+                        if (!this.isFileProcessing) return;
+
+                        if (offset >= pcmBytes.length) {
+                            this.stopFileRecognition();
+                            return;
+                        }
+
+                        const end = Math.min(offset + chunkSize, pcmBytes.length);
+                        this.sendAudioFrame(pcmBytes.slice(offset, end));
+
+                        offset = end;
+
+                        // 更新进度条
+                        const progress = (offset / pcmBytes.length) * 100;
+                        this.fileProgressBar.style.width = `${progress}%`;
+
+                        // 模拟实时发送间隔，避免发送太快
+                        this.fileSendTimer = setTimeout(sendChunk, 40);
+                    };
+
+                    sendChunk();
+
+                } catch (err) {
+                    console.error('文件识别失败:', err);
+                    this.updateFileStatus('disconnected', '文件处理失败: ' + err.message);
+                    this.stopFileRecognition();
+                }
+            }
+
+            stopFileRecognition() {
+                if (!this.isFileProcessing) return;
+
+                this.isFileProcessing = false;
+                this.isUpstreamReady = false;
+                this.startFileBtn.disabled = false;
+                this.stopFileBtn.disabled = true;
+                if (this.fileSendTimer) {
+                    clearTimeout(this.fileSendTimer);
+                    this.fileSendTimer = null;
+                }
+
+                if (this.fileAudioContext) {
+                    this.fileAudioContext.close();
+                    this.fileAudioContext = null;
+                }
+
+                this.socket.emit('rtasr_llm_stop');
+                this.updateFileStatus('disconnected', '识别结束');
+            }
+
+            async prepareFilePcmBytes(file) {
+                const arrayBuffer = await file.arrayBuffer();
+                const lowerName = file.name.toLowerCase();
+                if (lowerName.endsWith('.pcm') || lowerName.endsWith('.raw')) {
+                    return new Uint8Array(arrayBuffer);
+                }
+
+                this.fileAudioContext = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+                const audioBuffer = await this.fileAudioContext.decodeAudioData(arrayBuffer.slice(0));
+                const channelCount = Math.max(1, audioBuffer.numberOfChannels);
+                const frameCount = audioBuffer.length;
+                const mono = new Float32Array(frameCount);
+
+                for (let ch = 0; ch < channelCount; ch++) {
+                    const channel = audioBuffer.getChannelData(ch);
+                    for (let i = 0; i < frameCount; i++) {
+                        mono[i] += channel[i] / channelCount;
+                    }
+                }
+                return new Uint8Array(this.floatTo16BitPCM(mono));
+            }
+
+            sendAudioFrame(bytes) {
+                if (!this.isUpstreamReady) return;
+                const base64Data = this.arrayBufferToBase64(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+                this.socket.emit('rtasr_llm_audio', { audio: base64Data });
+            }
+
+            handleResult(data) {
+            console.log('RTASR LLM Result:', data);
+
+            let text = '';
+            let isFinal = false;
+            let bg = 0;
+            let ed = 0;
+            let language = null;
+            let role = null;
+
+            // 优先处理后端解析好的标准格式
+            if (data.type) {
+                text = data.text;
+                isFinal = data.type === 'final';
+                bg = parseInt(data.bg || 0);
+                ed = parseInt(data.ed || 0);
+                language = data.language;
+                role = data.role;
+            }
+            // 兼容旧格式或直接透传格式
+            else if (data.content) {
+                text = data.content;
+            } else if (data.text) {
+                text = data.text;
+                isFinal = data.type === 'final';
+            } else if (data.data) {
+                // ... (保持原有兼容逻辑)
+                if (typeof data.data === 'string') {
+                     try {
+                         const inner = JSON.parse(data.data);
+                         if (inner.content) text = inner.content;
+                         else if (inner.text) text = inner.text;
+                         else text = data.data;
+                     } catch (e) {
+                         text = data.data;
+                     }
+                } else if (data.data.content) {
+                    text = data.data.content;
+                } else if (data.data.text) {
+                    text = data.data.text;
+                }
+            }
+
+            if (text) {
+                // 构建结果对象
+                const resultObj = {
+                    text: text,
+                    bg: bg,
+                    ed: ed,
+                    isFinal: isFinal,
+                    language: language,
+                    role: role,
+                    timestamp: Date.now()
+                };
+
+                if (isFinal) {
+                    // 如果是最终结果，添加到最终结果列表，并清空临时结果
+                    this.finalResults.push(resultObj);
+                    this.interimResult = null;
+                } else {
+                    // 如果是中间结果，更新临时结果
+                    this.interimResult = resultObj;
+                }
+
+                this.updateResultDisplay();
+            }
+        }
+
+        updateResultDisplay() {
+            let html = '';
+
+            // 辅助函数：获取语言对应的CSS类
+            const getLanguageClass = (langCode) => {
+                if (!langCode) return 'lang-unknown';
+                const normalizedCode = langCode.toLowerCase().replace('_', '-');
+                if (normalizedCode.startsWith('zh')) return 'lang-zh';
+                if (normalizedCode.startsWith('en')) return 'lang-en';
+                if (normalizedCode.startsWith('ja')) return 'lang-ja';
+                if (normalizedCode.startsWith('ko')) return 'lang-ko';
+                if (normalizedCode.startsWith('es')) return 'lang-es';
+                if (normalizedCode.startsWith('fr')) return 'lang-fr';
+                if (normalizedCode.startsWith('de')) return 'lang-de';
+                if (normalizedCode.startsWith('ru')) return 'lang-ru';
+                return 'lang-unknown';
+            };
+
+            // 辅助函数：生成结果HTML
+            const generateResultHtml = (item, isInterim) => {
+                const className = isInterim ? 'interim-result' : 'final-result';
+                const text = item.text || '';
+
+                let badgesHtml = '';
+
+                // 语言标签
+                if (item.language) {
+                    const langClass = getLanguageClass(item.language);
+                    badgesHtml += `<span class="language-badge ${langClass}">${item.language}</span>`;
+                }
+
+                // 角色标签
+                if (item.role) {
+                    badgesHtml += `<span class="role-badge">${item.role === '1' ? '角色1' : (item.role === '2' ? '角色2' : item.role)}</span>`;
+                }
+
+                return `
+                    <div class="sentence-result ${className}">
+                        ${badgesHtml}
+                        <div class="sentence-content">${text}</div>
+                    </div>
+                `;
+            };
+
+            // 1. 显示所有最终结果
+            this.finalResults.forEach(item => {
+                html += generateResultHtml(item, false);
+            });
+
+            // 2. 显示当前的临时结果（如果有）
+            if (this.interimResult) {
+                html += generateResultHtml(this.interimResult, true);
+            }
+
+            // 3. 空状态
+            if (html === '') {
+                html = '<div class="text-muted text-center">等待开始转写...</div>';
+            }
+
+            this.resultText.innerHTML = html;
+
+            // 自动滚动到底部
+            setTimeout(() => {
+                this.resultText.scrollTop = this.resultText.scrollHeight;
+            }, 10);
+        }
+
+            clearResults() {
+                this.finalResults = [];
+                this.interimResult = null;
+                this.updateResultDisplay();
+            }
+
+            copyResults() {
+                // 聚合所有结果文本
+                const text = this.finalResults.map(item => typeof item === 'string' ? item : item.text).join('\n');
+                if (!text) return;
+
+                navigator.clipboard.writeText(text).then(() => {
+                    const originalText = this.copyBtn.innerHTML;
+                    this.copyBtn.innerHTML = '<i class="fas fa-check"></i> 已复制';
+                    setTimeout(() => {
+                        this.copyBtn.innerHTML = originalText;
+                    }, 2000);
+                }).catch(err => {
+                    console.error('复制失败:', err);
+                });
+            }
+
+            updateStatus(status, text) {
+                this.statusIndicator.className = `status-indicator status-${status}`;
+                if (status === 'connecting' || status === 'recording') {
+                     this.statusIndicator.classList.add('recording');
+                } else {
+                     this.statusIndicator.classList.remove('recording');
+                }
+                this.statusText.textContent = text;
+            }
+
+            updateFileStatus(status, text) {
+                this.fileStatusIndicator.className = `status-indicator status-${status}`;
+                this.fileStatusText.textContent = text;
+            }
+
+            updateVolumeMeter(inputData) {
+                // 计算RMS音量
+                let sum = 0;
+                for (let i = 0; i < inputData.length; i++) {
+                    sum += inputData[i] * inputData[i];
+                }
+                const rms = Math.sqrt(sum / inputData.length);
+
+                // 映射到0-100%
+                const volume = Math.min(100, Math.round(rms * 400));
+                this.volumeBar.style.width = `${volume}%`;
+            }
+
+            floatTo16BitPCM(input) {
+                const output = new Int16Array(input.length);
+                for (let i = 0; i < input.length; i++) {
+                    const s = Math.max(-1, Math.min(1, input[i]));
+                    output[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+                }
+                return output.buffer;
+            }
+
+            arrayBufferToBase64(buffer) {
+                let binary = '';
+                const bytes = new Uint8Array(buffer);
+                const len = bytes.byteLength;
+                for (let i = 0; i < len; i++) {
+                    binary += String.fromCharCode(bytes[i]);
+                }
+                return window.btoa(binary);
+            }
+
+            appendError(msg) {
+                const div = document.createElement('div');
+                div.className = 'alert alert-danger mt-2';
+                div.textContent = msg;
+                this.resultText.appendChild(div);
+            }
+        }
+
+        // 初始化应用
+        document.addEventListener('DOMContentLoaded', () => {
+            window.app = new RtasrLlmTranscription();
+            window.app.initCredentials();
+        });
+    </script>
+</body>
+</html>

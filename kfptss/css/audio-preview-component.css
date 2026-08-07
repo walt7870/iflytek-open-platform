@@ -1,0 +1,302 @@
+/* 音频预览组件样式 */
+.audio-preview-component {
+    margin: 15px 0;
+}
+
+.audio-preview-card {
+    background: #f8f9fa;
+    border: 1px solid #e9ecef;
+    border-radius: 8px;
+    padding: 15px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    transition: all 0.3s ease;
+}
+
+.audio-preview-card:hover {
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+}
+
+.audio-preview-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.file-icon {
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    background: #007bff;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-size: 18px;
+}
+
+.file-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.file-name {
+    font-weight: 600;
+    color: #333;
+    font-size: 14px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-bottom: 4px;
+}
+
+.file-details {
+    display: flex;
+    gap: 12px;
+    font-size: 12px;
+    color: #666;
+}
+
+.file-size {
+    font-weight: 500;
+}
+
+.file-type {
+    color: #888;
+}
+
+.btn-delete {
+    flex-shrink: 0;
+    width: 32px;
+    height: 32px;
+    border: none;
+    background: #dc3545;
+    color: white;
+    border-radius: 4px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s ease;
+    font-size: 14px;
+}
+
+.btn-delete:hover {
+    background: #c82333;
+    transform: scale(1.05);
+}
+
+.btn-delete:active {
+    transform: scale(0.95);
+}
+
+.audio-controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-top: 12px;
+    border-top: 1px solid #e9ecef;
+}
+
+.btn-play {
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+    border: none;
+    background: #28a745;
+    color: white;
+    border-radius: 50%;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s ease;
+    font-size: 14px;
+}
+
+.btn-play:hover {
+    background: #218838;
+    transform: scale(1.05);
+}
+
+.btn-play:active {
+    transform: scale(0.95);
+}
+
+.btn-play i {
+    margin-left: 1px; /* 调整播放图标位置 */
+}
+
+.audio-progress {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.progress-bar {
+    height: 4px;
+    background: #e9ecef;
+    border-radius: 2px;
+    overflow: hidden;
+    cursor: pointer;
+}
+
+.progress-fill {
+    height: 100%;
+    background: #007bff;
+    width: 0%;
+    transition: width 0.1s ease;
+    border-radius: 2px;
+}
+
+.time-display {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: #666;
+    font-family: 'Courier New', monospace;
+}
+
+.current-time {
+    font-weight: 600;
+    color: #007bff;
+}
+
+.total-time {
+    color: #888;
+}
+
+.audio-preview-error {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: #dc3545;
+    color: white;
+    padding: 8px 12px;
+    border-radius: 4px;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    z-index: 1000;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+    animation: fadeInOut 3s ease-in-out;
+}
+
+@keyframes fadeInOut {
+    0% {
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(0.9);
+    }
+    20%, 80% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1);
+    }
+    100% {
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(0.9);
+    }
+}
+
+/* 响应式设计 */
+@media (max-width: 576px) {
+    .audio-preview-card {
+        padding: 12px;
+    }
+    
+    .audio-preview-header {
+        gap: 8px;
+    }
+    
+    .file-icon {
+        width: 36px;
+        height: 36px;
+        font-size: 16px;
+    }
+    
+    .file-name {
+        font-size: 13px;
+    }
+    
+    .file-details {
+        font-size: 11px;
+        gap: 8px;
+    }
+    
+    .btn-delete {
+        width: 28px;
+        height: 28px;
+        font-size: 12px;
+    }
+    
+    .btn-play {
+        width: 32px;
+        height: 32px;
+        font-size: 12px;
+    }
+    
+    .audio-controls {
+        gap: 8px;
+    }
+}
+
+/* 深色主题支持 */
+@media (prefers-color-scheme: dark) {
+    .audio-preview-card {
+        background: #2d3748;
+        border-color: #4a5568;
+        color: #e2e8f0;
+    }
+    
+    .file-name {
+        color: #e2e8f0;
+    }
+    
+    .file-details {
+        color: #a0aec0;
+    }
+    
+    .file-type {
+        color: #718096;
+    }
+    
+    .progress-bar {
+        background: #4a5568;
+    }
+    
+    .time-display {
+        color: #a0aec0;
+    }
+    
+    .current-time {
+        color: #63b3ed;
+    }
+    
+    .total-time {
+        color: #718096;
+    }
+}
+
+/* 加载状态 */
+.audio-preview-loading {
+    opacity: 0.6;
+    pointer-events: none;
+}
+
+.audio-preview-loading .progress-bar {
+    background: linear-gradient(90deg, #e9ecef 25%, #f8f9fa 50%, #e9ecef 75%);
+    background-size: 200% 100%;
+    animation: loading 1.5s infinite;
+}
+
+@keyframes loading {
+    0% {
+        background-position: 200% 0;
+    }
+    100% {
+        background-position: -200% 0;
+    }
+}

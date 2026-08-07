@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>多方言转写</title>
+    <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='favicon.ico') }}">
+    <link href="{{ url_for('static', filename='css/bootstrap.min.css') }}" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/font-awesome.min.css') }}">
+
+    <style>
+        /* 继承统一颜色主题 */
+        :root {
+            --primary-color: #4f46e5;
+            --primary-light: #6366f1;
+            --primary-dark: #3730a3;
+            --secondary-color: #06b6d4;
+            --secondary-light: #0891b2;
+            --accent-color: #10b981;
+            --accent-light: #34d399;
+            --warning-color: #f59e0b;
+            --danger-color: #ef4444;
+            --success-color: #10b981;
+            --info-color: #3b82f6;
+            --light-bg: #f8fafc;
+            --card-bg: #ffffff;
+            --border-color: #e2e8f0;
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --text-muted: #94a3b8;
+        }
+        
+        body {
+            padding-top: 20px;
+            padding-bottom: 20px;
+            background-color: var(--light-bg);
+            color: var(--text-primary);
+        }
+        .card {
+            margin-bottom: 20px;
+            border: 1px solid var(--border-color);
+            box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+            border-radius: 12px;
+            background-color: var(--card-bg);
+        }
+        
+        .card-header {
+            background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%) !important;
+            border-bottom: 1px solid var(--border-color);
+            border-radius: 12px 12px 0 0 !important;
+        }
+        
+        .loading {
+            display: none;
+            text-align: left;
+            padding: 0;
+        }
+        .spinner-border {
+            width: 3rem;
+            height: 3rem;
+            color: var(--primary-color);
+        }
+        .result-card {
+            display: none;
+        }
+        .realtime-card {
+            display: none;
+        }
+        .result-container {
+            max-height: 400px;
+            overflow-y: auto;
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 15px;
+        }
+        
+        /* 方言识别样式 - 使用统一主题色调 */
+        .mulacc {
+            background-color: rgba(79, 70, 229, 0.1);
+            color: var(--primary-color);
+            border-color: var(--primary-color);
+        }
+        .cantonese {
+            background-color: rgba(6, 182, 212, 0.1);
+            color: var(--secondary-color);
+            border-color: var(--secondary-color);
+        }
+        .sichuanese {
+            background-color: rgba(245, 158, 11, 0.1);
+            color: var(--warning-color);
+            border-color: var(--warning-color);
+        }
+        .shanghainese {
+            background-color: rgba(16, 185, 129, 0.1);
+            color: var(--accent-color);
+            border-color: var(--accent-color);
+        }
+        .northeastern {
+            background-color: rgba(239, 68, 68, 0.1);
+            color: var(--danger-color);
+            border-color: var(--danger-color);
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%);
+            border-color: var(--primary-color);
+            transition: all 0.3s ease;
+        }
+        
+        .btn-primary:hover {
+            background: linear-gradient(135deg, var(--primary-dark) 0%, var(--primary-color) 100%);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3);
+        }
+        
+        .form-control, .form-select {
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            transition: all 0.3s ease;
+        }
+        
+        .form-control:focus, .form-select:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 0.2rem rgba(79, 70, 229, 0.15);
+        }
+        
+        .alert-info {
+            background-color: rgba(59, 130, 246, 0.1);
+            border-color: var(--info-color);
+            color: var(--info-color);
+        }
+        .henan {
+            background-color: #fff8e1;
+            color: #fbc02d;
+            border-color: #fbc02d;
+        }
+        .tianjin {
+            background-color: #e0f2f1;
+            color: #00695c;
+            border-color: #00695c;
+        }
+        .anhui {
+            background-color: #f1f8e9;
+            color: #689f38;
+            border-color: #689f38;
+        }
+        .shandong {
+            background-color: #e8eaf6;
+            color: #3f51b5;
+            border-color: #3f51b5;
+        }
+        .hubei {
+            background-color: #fef7ff;
+            color: #8e24aa;
+            border-color: #8e24aa;
+        }
+        .shanxi {
+            background-color: #fff9c4;
+            color: #f9a825;
+            border-color: #f9a825;
+        }
+        
+        .sentence-result {
+            margin-bottom: 8px;
+            padding: 8px 12px;
+            border-radius: 8px;
+            border: 1px solid;
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+        }
+        
+        .dialect-prefix {
+            font-weight: bold;
+            font-size: 0.9em;
+            padding: 2px 6px;
+            border-radius: 4px;
+            margin-right: 8px;
+            background-color: rgba(255, 255, 255, 0.8);
+            border: 1px solid rgba(255, 255, 255, 0.9);
+            flex-shrink: 0;
+        }
+        
+        .sentence-text {
+            flex: 1;
+            line-height: 1.4;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-md-10">
+                <div class="card">
+                    <div class="card-header" style="background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%); color: white;">
+                        <h3 class="mb-0" style="color: white; font-weight: 600;">多方言转写</h3>
+                    </div>
+                    <div class="card-body">
+                        <form id="dialectForm">
+                            <div class="mb-3">
+                                <label for="dialectAudioFile" class="form-label">音频文件</label>
+                                <div id="fileUploadContainer"></div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">热词设置 <span class="text-muted">(可选)</span></label>
+                                
+                                <!-- 热词输入框 -->
+                                <textarea class="form-control mb-3" id="hotwords" rows="3" placeholder="请输入热词，每行一个，例如：&#10;语音&#10;人工智能&#10;语音识别"></textarea>
+
+                                <!-- 热词级别选择 -->
+                                <div class="mb-3">
+                                    <label class="form-label">热词级别</label>
+                                    <div class="d-flex gap-3">
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="radio" name="hotwordLevel" id="noLevel" value="none" checked>
+                                            <label class="form-check-label" for="noLevel">
+                                                无
+                                            </label>
+                                        </div>
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="radio" name="hotwordLevel" id="sessionLevel" value="session">
+                                            <label class="form-check-label" for="sessionLevel">
+                                                会话级热词
+                                            </label>
+                                        </div>
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="radio" name="hotwordLevel" id="globalLevel" value="global">
+                                            <label class="form-check-label" for="globalLevel">
+                                                全局级热词
+                                            </label>
+                                        </div>
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="radio" name="hotwordLevel" id="tenantLevel" value="tenant">
+                                            <label class="form-check-label" for="tenantLevel">
+                                                租户级热词
+                                            </label>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <!-- 替换词输入框 -->
+                                <div class="mb-3">
+                                    <label for="replaceWords" class="form-label">替换词设置 <span class="text-muted">(可选)</span></label>
+                                    <textarea class="form-control" id="replaceWords" rows="3" placeholder="请输入替换词，每行一个，格式：被替换词:替换词，例如：&#10;语音识别:语音辨识&#10;人工智能:AI&#10;机器学习:ML"></textarea>
+                                </div>
+                                
+                                <!-- 全局替换选项 -->
+                                <div class="mb-3">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="globalReplace">
+                                        <label class="form-check-label" for="globalReplace">
+                                            启用全局替换
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="d-flex align-items-center">
+                                <button type="button" class="btn btn-primary" id="dialectBtn" disabled>
+                                    <i class="fas fa-microphone-alt"></i> 开始转写
+                                </button>
+                                <!-- 加载中提示 -->
+                                <div class="loading ms-3" id="dialectLoading">
+                                    <div class="spinner-border text-primary" role="status" style="width: 1.5rem; height: 1.5rem;">
+                                        <span class="visually-hidden">加载中...</span>
+                                    </div>
+                                    <p class="mb-0">转写中，请稍候...</p>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+                
+                <!-- 加载中提示已移至按钮旁边 -->
+                
+                <!-- 实时转写结果 -->
+                <div class="card realtime-card" id="dialectRealtimeCard">
+                    <div class="card-header bg-info text-white">
+                        <h5 class="mb-0">转写进行中...</h5>
+                    </div>
+                    <div class="card-body">
+                        <p id="dialectRealtimeTranscription">等待转写结果...</p>
+                    </div>
+                </div>
+                
+                <!-- 转写结果 -->
+                <div class="card result-card" id="dialectResultCard">
+                    <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">转写结果</h5>
+                        <button class="btn btn-sm btn-light" id="copyDialectBtn">
+                            <i class="fas fa-copy"></i> 复制到剪贴板
+                        </button>
+                    </div>
+                    <div class="card-body">
+                        <div id="dialectResult" class="p-3 bg-light rounded result-container"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script src="{{ url_for('static', filename='js/bootstrap.bundle.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/jquery-3.6.0.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/file-upload-component.js') }}"></script>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+
+            // 初始化文件上传组件
+            const fileUpload = new FileUploadComponent({
+                containerId: 'fileUploadContainer',
+                inputId: 'dialectAudioFile',
+                accept: '.wav,.mp3,.m4a,.flac,.aac,.ogg,.wma,.amr,.3gp,.mp4,.avi,.mov,.wmv,.flv,.mkv,.webm',
+                onFileSelect: function(file) {
+                    checkDialectForm();
+                },
+                onFileRemove: function() {
+                    checkDialectForm();
+                }
+            });
+            
+            // 获取方言转写相关DOM元素
+            const hotwords = document.getElementById('hotwords');
+            const replaceWords = document.getElementById('replaceWords');
+            const dialectBtn = document.getElementById('dialectBtn');
+            const dialectResult = document.getElementById('dialectResult');
+            const dialectResultCard = document.getElementById('dialectResultCard');
+            const dialectLoading = document.getElementById('dialectLoading');
+            const dialectRealtimeCard = document.getElementById('dialectRealtimeCard');
+            const dialectRealtimeTranscription = document.getElementById('dialectRealtimeTranscription');
+            const copyDialectBtn = document.getElementById('copyDialectBtn');
+            const globalReplace = document.getElementById('globalReplace');
+            
+            // 存储分段结果的全局变量
+            let dialectResults = [];
+            
+            // 方言识别辅助函数
+            function getDialectClass(dialect) {
+                const dialectMap = {
+                    'mulacc': 'mulacc',
+                    'cantonese': 'cantonese',
+                    'sichuanese': 'sichuanese',
+                    'shanghainese': 'shanghainese',
+                    'northeastern': 'northeastern',
+                    'henan': 'henan',
+                    'tianjin': 'tianjin',
+                    'anhui': 'anhui',
+                    'shandong': 'shandong',
+                    'hubei': 'hubei',
+                    'shanxi': 'shanxi'
+                };
+                return dialectMap[dialect] || 'mulacc';
+            }
+            
+            function getDialectDisplayName(dialect) {
+                const dialectNames = {
+                    'mulacc': '多方言',
+                    'cantonese': '粤语',
+                    'sichuanese': '四川话',
+                    'shanghainese': '上海话',
+                    'northeastern': '东北话',
+                    'henan': '河南话',
+                    'tianjin': '天津话',
+                    'anhui': '安徽话',
+                    'shandong': '山东话',
+                    'hubei': '湖北话',
+                    'shanxi': '山西话'
+                };
+                return dialectNames[dialect] || '未知方言';
+            }
+            
+            function renderDialectResults(results) {
+                if (!results || results.length === 0) {
+                    return '<div class="alert alert-warning">没有识别到方言内容</div>';
+                }
+                
+                return results.map(result => {
+                    const dialectClass = getDialectClass(result.dialect);
+                    
+                    return `
+                        <div class="sentence-result ${dialectClass}">
+                            <span class="sentence-text">${result.text}</span>
+                        </div>
+                    `;
+                }).join('');
+            }
+            
+            // 检查API凭证状态
+            fetch('/kfpt/api/config')
+                .then(response => response.json())
+                .then(data => {
+                    if (!data.transcribe.appid_configured || !data.tts.key_configured || !data.tts.secret_configured) {
+                        // 显示警告
+                        const warningDiv = document.createElement('div');
+                        warningDiv.className = 'alert alert-warning';
+                        warningDiv.innerHTML = '<i class="fas fa-exclamation-triangle"></i> 未检测到API凭证配置，请在.env文件中设置TRANSCRIBE_APPID、TRANSCRIBE_KEY和TRANSCRIBE_SECRET_KEY';
+                        document.querySelector('.card-body').appendChild(warningDiv);
+                    }
+                })
+                .catch(error => console.error('获取配置失败:', error));
+            
+            // 检查方言转写表单是否填写完整
+            function checkDialectForm() {
+                // 检查是否有音频文件
+                dialectBtn.disabled = !fileUpload.getSelectedFile();
+            }
+            
+            // 处理方言转写请求
+            dialectBtn.addEventListener('click', function() {
+                const selectedFile = fileUpload.getSelectedFile();
+                if (!selectedFile) {
+                    alert('请选择音频文件');
+                    return;
+                }
+                
+                // 显示加载中
+                dialectLoading.style.display = 'inline-block';
+                dialectResultCard.style.display = 'none';
+                dialectRealtimeCard.style.display = 'block';
+                dialectRealtimeTranscription.innerHTML = '等待转写结果...';
+                
+                // 创建表单数据
+                const formData = new FormData();
+                formData.append('audio', selectedFile);
+                const globalAppid = parent.document.getElementById('global_appid')?.value;
+                const globalApiKey = parent.document.getElementById('global_api_key')?.value;
+                const globalApiSecret = parent.document.getElementById('global_api_secret')?.value;
+                if (globalAppid) formData.append('appid', globalAppid);
+                if (globalApiKey) formData.append('api_key', globalApiKey);
+                if (globalApiSecret) formData.append('api_secret', globalApiSecret);
+                
+                // 处理热词数据
+                const hotwordsText = hotwords.value.trim();
+                if (hotwordsText) {
+                    // 将热词按行分割，过滤空行，并验证格式
+                    const hotwordsList = hotwordsText.split('\n')
+                        .map(word => word.trim())
+                        .filter(word => word.length > 0 && word.length <= 20)
+                        .slice(0, 200); // 最多200个热词
+                    
+                    if (hotwordsList.length > 0) {
+                        formData.append('hotwords', JSON.stringify(hotwordsList));
+                    }
+                }
+                
+                // 获取热词级别
+                const hotwordLevel = document.querySelector('input[name="hotwordLevel"]:checked').value;
+                formData.append('hotwordLevel', hotwordLevel);
+                
+                // 获取替换词数据
+                const replaceWordsText = replaceWords.value.trim();
+                if (replaceWordsText) {
+                    formData.append('replaceWords', replaceWordsText);
+                }
+                
+                // 获取全局替换选项
+                formData.append('globalReplace', globalReplace.checked);
+
+                
+                // 发送请求
+                fetch('/kfpt/api/dialect_transcribe', {
+                    method: 'POST',
+                    body: formData
+                })
+                .then(response => response.json())
+                .then(data => {
+                    // 隐藏加载中
+                    dialectLoading.style.display = 'none';
+                    
+                    if (data.error) {
+                        // 显示错误
+                        dialectRealtimeCard.style.display = 'none';
+                        dialectResult.innerHTML = `<div class="alert alert-danger">${data.error}</div>`;
+                        dialectResultCard.style.display = 'block';
+                    } else if (data.success) {
+                        // 显示结果
+                        dialectRealtimeCard.style.display = 'none';
+                        
+                        // 处理转写结果
+                        if (data.result && data.result.segments && data.result.segments.length > 0) {
+                            // 处理分段结果
+                            dialectResults = data.result.segments.map(segment => {
+                                let text = segment.text || '';
+                                
+                                // 如果启用了全局替换，对每个分段执行替换逻辑
+                                if (globalReplace.checked && replaceWords.value.trim()) {
+                                    const replaceWordsList = replaceWords.value.trim().split('\n')
+                                        .map(line => line.trim())
+                                        .filter(line => line.length > 0 && line.includes(':'));
+                                    
+                                    replaceWordsList.forEach(line => {
+                                        const [oldWord, newWord] = line.split(':').map(word => word.trim());
+                                        if (oldWord && newWord) {
+                                            const regex = new RegExp(oldWord.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g');
+                                            text = text.replace(regex, `<mark>${newWord}</mark>`);
+                                        }
+                                    });
+                                }
+                                
+                                return {
+                                    text: text,
+                                    dialect: segment.dialect || 'mulacc',
+                                    timestamp: segment.timestamp || ''
+                                };
+                            });
+                            
+                            dialectResult.innerHTML = renderDialectResults(dialectResults);
+                        } else {
+                            // 处理整体结果（向后兼容）
+                            let resultText = (data.result && data.result.text) ? data.result.text : '转写结果为空';
+                            
+                            // 如果启用了全局替换，执行替换逻辑
+                            if (globalReplace.checked && replaceWords.value.trim()) {
+                                const replaceWordsList = replaceWords.value.trim().split('\n')
+                                    .map(line => line.trim())
+                                    .filter(line => line.length > 0 && line.includes(':'));
+                                
+                                replaceWordsList.forEach(line => {
+                                    const [oldWord, newWord] = line.split(':').map(word => word.trim());
+                                    if (oldWord && newWord) {
+                                        const regex = new RegExp(oldWord.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g');
+                                        resultText = resultText.replace(regex, `<mark>${newWord}</mark>`);
+                                    }
+                                });
+                            }
+                            
+                            // 存储为单个结果
+                            dialectResults = [{
+                                text: resultText,
+                                dialect: 'mulacc',
+                                timestamp: ''
+                            }];
+                            
+                            dialectResult.innerHTML = resultText.replace(/\n/g, '<br>');
+                        }
+                        
+                        // 显示使用的功能提示
+                        let tips = [];
+                        if (data.hotwords_used) {
+                            tips.push('<i class="fas fa-fire"></i> 已使用热词优化识别');
+                        }
+                        if (globalReplace.checked && replaceWords.value.trim()) {
+                            tips.push('<i class="fas fa-exchange-alt"></i> 已执行全局替换');
+                        }
+                        if (tips.length > 0) {
+                            dialectResult.innerHTML += `<div class="mt-2"><small class="text-muted">${tips.join(' | ')}</small></div>`;
+                        }
+                        
+                        dialectResultCard.style.display = 'block';
+                        
+                        // 自动滚动到底部 - 使用setTimeout确保DOM更新完成
+                        setTimeout(() => {
+                // 只有当内容高度超过容器高度时才滚动
+                if (dialectResult.scrollHeight > dialectResult.clientHeight) {
+                    // 检查用户是否已经滚动到接近底部（允许15px的误差，考虑padding）
+                    const isNearBottom = dialectResult.scrollTop >= (dialectResult.scrollHeight - dialectResult.clientHeight - 15);
+                    
+                    // 如果用户在底部附近，或者这是第一次添加内容，则自动滚动
+                    if (isNearBottom || dialectResult.scrollTop === 0) {
+                        dialectResult.scrollTop = dialectResult.scrollHeight;
+                    }
+                }
+            }, 10);
+                    }
+                })
+                .catch(error => {
+                    console.error('方言转写请求失败:', error);
+                    dialectLoading.style.display = 'none';
+                    dialectRealtimeCard.style.display = 'none';
+                    dialectResult.innerHTML = `<div class="alert alert-danger">请求失败: ${error.message}</div>`;
+                    dialectResultCard.style.display = 'block';
+                });
+            });
+            
+            // 复制方言转写结果到剪贴板
+            copyDialectBtn.addEventListener('click', function() {
+                let textToCopy = '';
+                
+                // 检查是否有分段结果
+                if (dialectResults && dialectResults.length > 0) {
+                    // 复制新格式的结果（不包含前缀）
+                    textToCopy = dialectResults.map(result => {
+                        // 移除HTML标记
+                        const cleanText = result.text.replace(/<[^>]*>/g, '');
+                        return cleanText;
+                    }).join('\n');
+                } else {
+                    // 兼容旧格式
+                    textToCopy = dialectResult.innerText;
+                }
+                
+                // 尝试使用现代API复制
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(textToCopy).then(() => {
+                        // 显示复制成功提示
+                        const originalText = copyDialectBtn.innerHTML;
+                        copyDialectBtn.innerHTML = '<i class="fas fa-check"></i> 已复制';
+                        setTimeout(() => {
+                            copyDialectBtn.innerHTML = originalText;
+                        }, 2000);
+                    }).catch(err => {
+                        console.error('复制失败:', err);
+                        // 备用方案
+                        fallbackCopyTextToClipboard(textToCopy);
+                    });
+                } else {
+                    // 备用方案
+                    fallbackCopyTextToClipboard(textToCopy);
+                }
+                
+                // 备用复制方案
+                function fallbackCopyTextToClipboard(text) {
+                    const textArea = document.createElement("textarea");
+                    textArea.value = text;
+                    textArea.style.position = "fixed";
+                    textArea.style.left = "-999999px";
+                    textArea.style.top = "-999999px";
+                    document.body.appendChild(textArea);
+                    textArea.focus();
+                    textArea.select();
+                    
+                    try {
+                        const successful = document.execCommand('copy');
+                        if (successful) {
+                            const originalText = copyDialectBtn.innerHTML;
+                            copyDialectBtn.innerHTML = '<i class="fas fa-check"></i> 已复制';
+                            setTimeout(() => {
+                                copyDialectBtn.innerHTML = originalText;
+                            }, 2000);
+                        } else {
+                            console.error('备用复制方案失败');
+                        }
+                    } catch (err) {
+                        console.error('备用复制方案出错:', err);
+                    }
+                    
+                    document.body.removeChild(textArea);
+                }
+            });
+        });
+    </script>
+</body>
+</html>

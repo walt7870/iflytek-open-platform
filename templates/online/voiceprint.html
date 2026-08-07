@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>声纹识别实验台</title>
+    <link href="{{ url_for('static', filename='css/bootstrap.min.css') }}" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/font-awesome.min.css') }}">
+    <style>
+        :root {
+            --ink: #182027;
+            --ink-soft: #45525e;
+            --muted: #687681;
+            --line: #d6dde2;
+            --line-strong: #b7c2ca;
+            --paper: #ffffff;
+            --canvas: #eef1f3;
+            --teal: #087d6b;
+            --teal-soft: #e6f4f1;
+            --blue: #2864dc;
+            --blue-soft: #eaf0fd;
+            --amber: #a65f00;
+            --amber-soft: #fff3dc;
+            --danger: #b42318;
+            --danger-soft: #fdecea;
+        }
+
+        * { box-sizing: border-box; }
+        html { min-height: 100%; background: var(--canvas); }
+        body {
+            min-height: 100%;
+            margin: 0;
+            padding: 16px;
+            color: var(--ink);
+            background: var(--canvas);
+            font-family: "Avenir Next", "PingFang SC", "Microsoft YaHei", sans-serif;
+            letter-spacing: 0;
+        }
+
+        button, input, select { letter-spacing: 0; }
+        code {
+            color: #234354;
+            font-family: "SFMono-Regular", Consolas, monospace;
+            font-size: .82rem;
+            overflow-wrap: anywhere;
+        }
+
+        .app-shell {
+            width: min(1240px, 100%);
+            margin: 0 auto;
+            background: var(--paper);
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 10px 28px rgba(24, 32, 39, .08);
+        }
+
+        .app-header {
+            min-height: 72px;
+            padding: 14px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            color: #f8fafb;
+            background: var(--ink);
+        }
+
+        .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+        .brand-mark {
+            width: 38px;
+            height: 38px;
+            display: grid;
+            place-items: center;
+            flex: 0 0 auto;
+            color: #bcf5e7;
+            border: 1px solid #52616b;
+            border-radius: 6px;
+        }
+        .brand h1 { margin: 0; font-size: 1.08rem; font-weight: 700; }
+        .brand p { margin: 2px 0 0; color: #aeb9c0; font-size: .76rem; }
+
+        .group-state {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            flex: 0 0 auto;
+            color: #cbd4da;
+            font-size: .8rem;
+        }
+        .state-dot { width: 8px; height: 8px; border-radius: 50%; background: #83919b; }
+        .state-ready .state-dot { background: #49d4b5; box-shadow: 0 0 0 4px rgba(73, 212, 181, .12); }
+        .state-error .state-dot { background: #ff8c82; }
+
+        .notice {
+            margin: 12px 16px 0;
+            min-height: 42px;
+            padding: 10px 42px 10px 13px;
+            position: relative;
+            border: 1px solid;
+            border-radius: 6px;
+            font-size: .85rem;
+        }
+        .notice-info { color: #174ea6; background: var(--blue-soft); border-color: #b8cafa; }
+        .notice-success { color: #075f51; background: var(--teal-soft); border-color: #9fd6ca; }
+        .notice-danger { color: #8e1c14; background: var(--danger-soft); border-color: #f4b7b2; }
+        .notice-close {
+            width: 32px;
+            height: 32px;
+            position: absolute;
+            top: 4px;
+            right: 4px;
+            border: 0;
+            color: inherit;
+            background: transparent;
+        }
+
+        .group-toolbar {
+            padding: 16px 20px;
+            display: grid;
+            grid-template-columns: minmax(210px, 1fr) minmax(180px, .9fr) auto;
+            align-items: end;
+            gap: 12px;
+            border-bottom: 1px solid var(--line);
+        }
+        .toolbar-actions { display: flex; gap: 8px; justify-content: flex-end; }
+        .field-label { display: block; margin-bottom: 6px; color: var(--ink-soft); font-size: .78rem; font-weight: 650; }
+        .form-control, .form-select {
+            min-height: 40px;
+            border-color: var(--line-strong);
+            border-radius: 5px;
+            font-size: .86rem;
+        }
+        .form-control:focus, .form-select:focus {
+            border-color: var(--blue);
+            box-shadow: 0 0 0 3px rgba(40, 100, 220, .12);
+        }
+        .btn {
+            min-height: 38px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            border-radius: 5px;
+            font-size: .82rem;
+            font-weight: 650;
+            white-space: nowrap;
+        }
+        .btn-primary { background: var(--blue); border-color: var(--blue); }
+        .btn-success { background: var(--teal); border-color: var(--teal); }
+        .icon-btn { width: 40px; padding: 0; }
+
+        .primary-tabs {
+            padding: 0 20px;
+            display: flex;
+            gap: 22px;
+            border-bottom: 1px solid var(--line);
+            background: #f9fafb;
+        }
+        .primary-tabs .nav-link {
+            min-height: 50px;
+            padding: 0 2px;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--muted);
+            background: transparent;
+            border: 0;
+            border-bottom: 3px solid transparent;
+            border-radius: 0;
+            font-size: .88rem;
+            font-weight: 700;
+        }
+        .primary-tabs .nav-link.active { color: var(--ink); border-bottom-color: var(--teal); background: transparent; }
+
+        .workspace { padding: 0 20px 20px; }
+        .workspace-band { padding: 20px 0; border-bottom: 1px solid var(--line); }
+        .workspace-band:last-child { border-bottom: 0; }
+        .section-heading {
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .section-heading h2 { margin: 0; font-size: .98rem; font-weight: 750; }
+        .section-heading p { margin: 3px 0 0; color: var(--muted); font-size: .76rem; }
+        .section-tag {
+            padding: 4px 8px;
+            color: #55636e;
+            background: #eef2f4;
+            border-radius: 4px;
+            font-size: .72rem;
+            font-weight: 700;
+        }
+
+        .work-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 1.08fr) minmax(310px, .92fr);
+            gap: 20px;
+            align-items: start;
+        }
+        .audio-stage, .form-stage, .result-stage {
+            min-width: 0;
+            padding: 16px;
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            background: #fbfcfc;
+        }
+        .stage-title { margin: 0 0 14px; color: var(--ink-soft); font-size: .78rem; font-weight: 750; }
+        .audio-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+        .audio-actions .btn { min-width: 112px; }
+        .record-btn.is-recording { color: #fff; background: var(--danger); border-color: var(--danger); }
+        .record-timer { min-width: 52px; color: var(--ink-soft); font: 650 .82rem "SFMono-Regular", monospace; }
+        .audio-status {
+            margin-top: 14px;
+            min-height: 40px;
+            padding: 10px 12px;
+            display: flex;
+            align-items: center;
+            color: var(--muted);
+            border-left: 3px solid #aeb8bf;
+            background: #f0f3f5;
+            font-size: .8rem;
+        }
+        .status-ready { color: #075f51; border-left-color: var(--teal); background: var(--teal-soft); }
+        .status-recording { color: #8e1c14; border-left-color: var(--danger); background: var(--danger-soft); }
+        .status-processing { color: #174ea6; border-left-color: var(--blue); background: var(--blue-soft); }
+        .status-error { color: #8e1c14; border-left-color: var(--danger); background: var(--danger-soft); }
+        .audio-summary { min-height: 30px; margin-top: 12px; display: flex; flex-wrap: wrap; gap: 7px 14px; color: var(--muted); font-size: .76rem; }
+        .audio-summary strong { color: var(--ink); }
+        .audio-preview { width: 100%; height: 36px; margin-top: 10px; display: block; }
+        .download-row { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px; }
+
+        .form-grid { display: grid; gap: 13px; }
+        .form-actions { display: flex; gap: 8px; align-items: center; margin-top: 2px; }
+        .form-actions .btn-primary, .form-actions .btn-success { min-width: 130px; }
+
+        .registry-table { width: 100%; margin: 0; table-layout: fixed; }
+        .registry-table th { padding: 10px 12px; color: var(--muted); background: #f4f6f7; font-size: .72rem; text-transform: uppercase; }
+        .registry-table td { padding: 11px 12px; border-color: var(--line); font-size: .82rem; vertical-align: middle; }
+        .registry-table th:nth-child(1) { width: 28%; }
+        .registry-table th:nth-child(2) { width: 36%; }
+        .registry-table th:nth-child(3) { width: 36%; }
+        .actions-cell { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
+        .actions-cell .btn { min-height: 32px; }
+        .empty-state { padding: 28px 12px; text-align: center; color: var(--muted); font-size: .82rem; }
+
+        .mode-switch {
+            display: inline-flex;
+            padding: 3px;
+            gap: 3px;
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            background: #f0f3f5;
+        }
+        .mode-switch input { position: absolute; opacity: 0; pointer-events: none; }
+        .mode-switch label {
+            min-width: 118px;
+            padding: 7px 12px;
+            text-align: center;
+            color: var(--muted);
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: .78rem;
+            font-weight: 700;
+        }
+        .mode-switch input:checked + label { color: #fff; background: var(--ink); }
+
+        .recognition-loading { min-height: 230px; display: grid; place-items: center; color: var(--muted); }
+        .recognition-result { min-height: 230px; padding: 18px; border: 1px solid var(--line); border-top: 4px solid var(--blue); border-radius: 6px; background: #fff; }
+        .result-pass { border-top-color: var(--teal); }
+        .result-reject { border-top-color: var(--danger); }
+        .result-kicker { color: var(--muted); font-size: .72rem; font-weight: 700; }
+        .result-main { margin: 7px 0 16px; display: flex; justify-content: space-between; align-items: end; gap: 12px; }
+        .result-main h3 { margin: 0; font-size: 1.15rem; font-weight: 800; }
+        .score-value { color: var(--ink); font-size: 2rem; font-weight: 750; line-height: 1; }
+        .score-label { color: var(--muted); font-size: .7rem; text-align: right; }
+        .result-detail, .candidate-row { padding: 10px 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px solid var(--line); font-size: .78rem; }
+        .candidate-row > div { flex: 1; min-width: 0; display: grid; gap: 2px; }
+        .candidate-rank { width: 24px; height: 24px; display: grid; place-items: center; color: #fff; background: var(--ink-soft); border-radius: 4px; }
+        .candidate-score { font: 750 .9rem "SFMono-Regular", monospace; }
+
+        .diagnostics { margin: 0 20px 20px; border: 1px solid var(--line); border-radius: 6px; background: #fafbfb; }
+        .diagnostics summary {
+            min-height: 48px;
+            padding: 0 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            cursor: pointer;
+            list-style: none;
+            font-size: .82rem;
+            font-weight: 750;
+        }
+        .diagnostics summary::-webkit-details-marker { display: none; }
+        .summary-meta { color: var(--muted); font-size: .74rem; font-weight: 600; }
+        .summary-meta strong { color: var(--teal); }
+        .diagnostics-body { padding: 0 14px 14px; border-top: 1px solid var(--line); }
+        .diagnostic-grid { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(260px, .55fr); gap: 18px; padding-top: 14px; }
+        .diagnostic-title { margin: 0 0 8px; font-size: .78rem; font-weight: 750; }
+        .diagnostic-table { margin: 0; font-size: .75rem; }
+        .diagnostic-table th { color: var(--muted); background: #f0f3f5; }
+        .diagnostic-table td, .diagnostic-table th { padding: 8px; border-color: var(--line); }
+        .diagnostic-empty { padding: 24px; text-align: center; color: var(--muted); font-size: .8rem; }
+        .artifact-row { margin-top: 10px; display: flex; justify-content: flex-end; }
+        .log-header { margin-top: 16px; display: flex; align-items: center; justify-content: space-between; }
+        .log-output {
+            min-height: 112px;
+            max-height: 220px;
+            margin: 8px 0 0;
+            padding: 12px;
+            overflow: auto;
+            color: #d8e0e5;
+            background: #202a31;
+            border-radius: 4px;
+            font: .72rem/1.65 "SFMono-Regular", Consolas, monospace;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+        }
+        .log-output.is-empty { color: #89969f; }
+
+        [hidden] { display: none !important; }
+
+        @media (max-width: 860px) {
+            body { padding: 10px; }
+            .group-toolbar { grid-template-columns: 1fr 1fr; }
+            .toolbar-actions { grid-column: 1 / -1; justify-content: flex-start; }
+            .work-grid, .diagnostic-grid { grid-template-columns: 1fr; }
+            .result-stage { order: 2; }
+        }
+
+        @media (max-width: 560px) {
+            body { padding: 0; background: var(--paper); }
+            .app-shell { border: 0; border-radius: 0; box-shadow: none; }
+            .app-header { align-items: flex-start; padding: 13px 14px; }
+            .brand p { display: none; }
+            .group-state { margin-top: 5px; }
+            .group-toolbar { padding: 14px; grid-template-columns: 1fr; }
+            .toolbar-actions { grid-column: auto; display: grid; grid-template-columns: 1fr 40px 40px; }
+            .primary-tabs { padding: 0 14px; justify-content: stretch; gap: 0; }
+            .primary-tabs .nav-item { flex: 1; }
+            .primary-tabs .nav-link { width: 100%; justify-content: center; }
+            .workspace { padding: 0 14px 14px; }
+            .workspace-band { padding: 16px 0; }
+            .section-heading { align-items: flex-start; }
+            .audio-stage, .form-stage, .result-stage { padding: 13px; }
+            .audio-actions { display: grid; grid-template-columns: 1fr 1fr; }
+            .audio-actions .btn { min-width: 0; width: 100%; }
+            .record-timer { text-align: center; }
+            .mode-switch { width: 100%; }
+            .mode-switch label { min-width: 0; flex: 1; }
+            .registry-table { min-width: 650px; }
+            .diagnostics { margin: 0 14px 14px; }
+            .diagnostics summary { align-items: flex-start; padding-top: 10px; padding-bottom: 10px; }
+            .summary-meta { text-align: right; }
+        }
+    </style>
+</head>
+<body>
+<main class="app-shell">
+    <header class="app-header">
+        <div class="brand">
+            <div class="brand-mark"><i class="fas fa-fingerprint" aria-hidden="true"></i></div>
+            <div>
+                <h1>声纹识别实验台</h1>
+                <p>Voiceprint registry · Opus uplink</p>
+            </div>
+        </div>
+        <div class="group-state state-idle" id="groupState"><span class="state-dot"></span><span>声纹库未连接</span></div>
+    </header>
+
+    <div class="notice notice-info" id="globalNotice" hidden>
+        <span id="noticeText"></span>
+        <button class="notice-close" id="clearNoticeBtn" type="button" aria-label="关闭消息"><i class="fas fa-times"></i></button>
+    </div>
+
+    <section class="group-toolbar" aria-label="测试声纹库">
+        <label>
+            <span class="field-label">测试声纹库 ID</span>
+            <input class="form-control" id="groupId" maxlength="32" pattern="[A-Za-z0-9_]+" autocomplete="off">
+        </label>
+        <label>
+            <span class="field-label">声纹库名称</span>
+            <input class="form-control" id="groupName" maxlength="256" autocomplete="off">
+        </label>
+        <div class="toolbar-actions">
+            <button class="btn btn-primary" id="createGroupBtn" type="button"><i class="fas fa-database" aria-hidden="true"></i><span>创建声纹库</span></button>
+            <button class="btn btn-outline-secondary icon-btn" id="refreshGroupBtn" type="button" aria-label="刷新人员列表" data-bs-toggle="tooltip" data-bs-title="刷新人员列表"><i class="fas fa-sync-alt" aria-hidden="true"></i></button>
+            <button class="btn btn-outline-danger icon-btn" id="deleteGroupBtn" type="button" aria-label="删除声纹库" data-bs-toggle="tooltip" data-bs-title="删除声纹库"><i class="fas fa-trash-alt" aria-hidden="true"></i></button>
+        </div>
+    </section>
+
+    <ul class="nav primary-tabs" id="voiceprintTabs" role="tablist">
+        <li class="nav-item" role="presentation"><button class="nav-link active" id="registry-tab" data-bs-toggle="tab" data-bs-target="#registry-pane" type="button" role="tab"><i class="fas fa-users" aria-hidden="true"></i><span>人员声纹</span></button></li>
+        <li class="nav-item" role="presentation"><button class="nav-link" id="recognition-tab" data-bs-toggle="tab" data-bs-target="#recognition-pane" type="button" role="tab"><i class="fas fa-wave-square" aria-hidden="true"></i><span>识别测试</span></button></li>
+    </ul>
+
+    <div class="tab-content">
+        <section class="tab-pane fade show active workspace" id="registry-pane" role="tabpanel" aria-labelledby="registry-tab">
+            <div class="workspace-band">
+                <div class="section-heading">
+                    <div><h2>注册人员声纹</h2><p>本次上传仅发送 MSC Opus-WB</p></div>
+                    <span class="section-tag" id="featureFormMode">新人员</span>
+                </div>
+                <form id="featureForm" class="work-grid">
+                    <div class="audio-stage">
+                        <h3 class="stage-title">注册音频</h3>
+                        <div class="audio-actions">
+                            <button class="btn btn-outline-primary record-btn" id="registerRecordBtn" type="button"><i class="fas fa-microphone" aria-hidden="true"></i><span>开始录音</span></button>
+                            <label class="btn btn-outline-secondary" for="registerFile"><i class="fas fa-folder-open" aria-hidden="true"></i><span>选择文件</span></label>
+                            <input id="registerFile" type="file" accept="audio/*,.wav,.mp3,.m4a,.webm" hidden>
+                            <button class="btn btn-outline-secondary icon-btn" id="registerClearBtn" type="button" aria-label="清除音频" data-bs-toggle="tooltip" data-bs-title="清除音频"><i class="fas fa-times" aria-hidden="true"></i></button>
+                            <span class="record-timer" id="registerTimer">0.0 s</span>
+                        </div>
+                        <div class="audio-status status-idle" id="registerStatus">等待音频</div>
+                        <div class="audio-summary" id="registerSummary"><span>尚未选择音频</span></div>
+                        <audio class="audio-preview" id="registerPreview" controls hidden></audio>
+                        <div class="download-row" id="registerDownloads" hidden>
+                            <a class="btn btn-sm btn-outline-secondary" id="registerDownloadWav"><i class="fas fa-download"></i><span>PCM/WAV</span></a>
+                            <a class="btn btn-sm btn-outline-secondary" id="registerDownloadOpus"><i class="fas fa-download"></i><span>Opus-WB</span></a>
+                        </div>
+                    </div>
+                    <div class="form-stage">
+                        <h3 class="stage-title">人员信息</h3>
+                        <div class="form-grid">
+                            <label><span class="field-label">人员标识 featureId</span><input class="form-control" id="featureId" maxlength="32" pattern="[A-Za-z0-9_]+" required placeholder="speaker_001" autocomplete="off"></label>
+                            <label><span class="field-label">姓名 / 标签</span><input class="form-control" id="featureInfo" maxlength="256" required placeholder="例如：张三" autocomplete="off"></label>
+                            <div class="form-actions">
+                                <button class="btn btn-success" id="featureSubmitBtn" type="submit"><i class="fas fa-fingerprint" aria-hidden="true"></i><span>注册声纹</span></button>
+                                <button class="btn btn-outline-secondary" id="featureCancelBtn" type="button" hidden>取消更新</button>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+
+            <div class="workspace-band">
+                <div class="section-heading"><div><h2>已注册人员</h2><p>数据来自讯飞声纹库</p></div><span class="section-tag"><span id="featureCount">0</span> 人</span></div>
+                <div class="table-responsive">
+                    <table class="table registry-table">
+                        <thead><tr><th>姓名 / 标签</th><th>featureId</th><th class="text-end">操作</th></tr></thead>
+                        <tbody id="featureRows"></tbody>
+                    </table>
+                </div>
+                <div class="empty-state" id="featureEmpty"><i class="fas fa-user-plus d-block mb-2" aria-hidden="true"></i>暂无已注册人员</div>
+            </div>
+        </section>
+
+        <section class="tab-pane fade workspace" id="recognition-pane" role="tabpanel" aria-labelledby="recognition-tab">
+            <div class="workspace-band" id="recognitionWorkspace">
+                <div class="section-heading">
+                    <div><h2>声纹识别测试</h2><p id="recognitionModeLabel">1:1 身份验证</p></div>
+                    <div class="mode-switch" role="group" aria-label="识别模式">
+                        <input id="modeVerify" name="recognizeMode" type="radio" value="verify" checked><label for="modeVerify">1:1 验证</label>
+                        <input id="modeIdentify" name="recognizeMode" type="radio" value="identify"><label for="modeIdentify">1:N 检索</label>
+                    </div>
+                </div>
+                <form id="recognizeForm" class="work-grid">
+                    <div>
+                        <div class="audio-stage">
+                            <h3 class="stage-title">测试音频</h3>
+                            <div class="audio-actions">
+                                <button class="btn btn-outline-primary record-btn" id="recognizeRecordBtn" type="button"><i class="fas fa-microphone" aria-hidden="true"></i><span>开始录音</span></button>
+                                <label class="btn btn-outline-secondary" for="recognizeFile"><i class="fas fa-folder-open" aria-hidden="true"></i><span>选择文件</span></label>
+                                <input id="recognizeFile" type="file" accept="audio/*,.wav,.mp3,.m4a,.webm" hidden>
+                                <button class="btn btn-outline-secondary icon-btn" id="recognizeClearBtn" type="button" aria-label="清除音频" data-bs-toggle="tooltip" data-bs-title="清除音频"><i class="fas fa-times" aria-hidden="true"></i></button>
+                                <span class="record-timer" id="recognizeTimer">0.0 s</span>
+                            </div>
+                            <div class="audio-status status-idle" id="recognizeStatus">等待音频</div>
+                            <div class="audio-summary" id="recognizeSummary"><span>尚未选择音频</span></div>
+                            <audio class="audio-preview" id="recognizePreview" controls hidden></audio>
+                            <div class="download-row" id="recognizeDownloads" hidden>
+                                <a class="btn btn-sm btn-outline-secondary" id="recognizeDownloadWav"><i class="fas fa-download"></i><span>PCM/WAV</span></a>
+                                <a class="btn btn-sm btn-outline-secondary" id="recognizeDownloadOpus"><i class="fas fa-download"></i><span>Opus-WB</span></a>
+                            </div>
+                        </div>
+                        <div class="form-stage mt-3">
+                            <div class="form-grid">
+                                <label id="verifyTargetWrap"><span class="field-label">验证目标</span><select class="form-select" id="verifyFeature"><option value="">选择已注册人员</option></select></label>
+                                <label id="identifyTopKWrap" hidden><span class="field-label">返回候选人数</span><input class="form-control" id="topK" type="number" min="1" max="10" value="3"></label>
+                                <button class="btn btn-success" id="recognizeSubmitBtn" type="submit"><i class="fas fa-wave-square" aria-hidden="true"></i><span>开始识别</span></button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="result-stage">
+                        <h3 class="stage-title">识别结果</h3>
+                        <div class="empty-state" id="recognitionEmpty">等待识别</div>
+                        <div class="recognition-loading" id="recognitionLoading" hidden><span><i class="fas fa-circle-notch fa-spin me-2"></i>正在分析声纹</span></div>
+                        <div class="recognition-result" id="recognitionResult" hidden>
+                            <div class="result-kicker" id="recognitionSid">SID -</div>
+                            <div class="result-main"><h3 id="recognitionHeadline">-</h3><div><div class="score-value" id="recognitionScore">-</div><div class="score-label" id="recognitionScoreLabel">相似度</div></div></div>
+                            <div id="recognitionCandidates"></div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </section>
+    </div>
+
+    <details class="diagnostics" id="diagnosticsSection">
+        <summary><span><i class="fas fa-chart-line me-2" aria-hidden="true"></i>链路诊断</span><span class="summary-meta">客户端上传节省 <strong id="bandwidthSaved">-</strong></span></summary>
+        <div class="diagnostics-body">
+            <div class="diagnostic-empty" id="diagnosticsEmpty">完成一次注册、更新或识别后显示真实链路数据</div>
+            <div id="diagnosticsContent" hidden>
+                <div class="diagnostic-grid">
+                    <div>
+                        <h3 class="diagnostic-title">格式与传输</h3>
+                        <div class="table-responsive"><table class="table diagnostic-table"><thead><tr><th>格式</th><th>链路</th><th class="text-end">大小</th><th class="text-end">相对 PCM</th><th class="text-end">编码</th></tr></thead><tbody id="codecRows"></tbody></table></div>
+                        <div class="artifact-row"><a class="btn btn-sm btn-outline-secondary" id="downloadLame" download="voiceprint.mp3" hidden><i class="fas fa-download" aria-hidden="true"></i><span>LAME/MP3</span></a></div>
+                    </div>
+                    <div>
+                        <h3 class="diagnostic-title">处理耗时</h3>
+                        <table class="table diagnostic-table"><tbody id="timingRows"></tbody></table>
+                    </div>
+                </div>
+            </div>
+            <div class="log-header"><h3 class="diagnostic-title mb-0">运行日志</h3><button class="btn btn-sm btn-outline-secondary" id="clearLogsBtn" type="button"><i class="fas fa-eraser" aria-hidden="true"></i><span>清空</span></button></div>
+            <pre class="log-output is-empty" id="logOutput">暂无运行日志</pre>
+        </div>
+    </details>
+</main>
+
+<script src="{{ url_for('static', filename='js/bootstrap.bundle.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/voiceprint-store.js') }}"></script>
+<script src="{{ url_for('static', filename='js/voiceprint-audio.js') }}"></script>
+<script src="{{ url_for('static', filename='js/voiceprint-page.js') }}"></script>
+</body>
+</html>

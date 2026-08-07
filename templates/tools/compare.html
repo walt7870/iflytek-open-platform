@@ -1,0 +1,1027 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>识别对比</title>
+    <link href="{{ url_for('static', filename='css/bootstrap.min.css') }}" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/font-awesome.min.css') }}">
+    <style>
+        /* 继承主页面的颜色主题 */
+        :root {
+            --primary-color: #4f46e5;
+            --primary-light: #6366f1;
+            --primary-dark: #3730a3;
+            --secondary-color: #06b6d4;
+            --accent-color: #10b981;
+            --accent-light: #34d399;
+            --warning-color: #f59e0b;
+            --danger-color: #ef4444;
+            --success-color: #10b981;
+            --light-bg: #f8fafc;
+            --card-bg: #ffffff;
+            --border-color: #e2e8f0;
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+        }
+        
+        body {
+            background: linear-gradient(135deg, var(--light-bg) 0%, #f1f5f9 100%);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        .card {
+            border: 1px solid var(--border-color);
+            box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+            border-radius: 12px;
+            background-color: var(--card-bg);
+            margin-bottom: 20px;
+        }
+        
+        .card-header {
+            border-radius: 12px 12px 0 0 !important;
+            background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%);
+            border-bottom: 1px solid var(--border-color);
+            color: white;
+            padding: 15px 20px;
+        }
+        
+        .card-body {
+            padding: 20px;
+        }
+        
+        .upload-area {
+            border: 2px dashed var(--border-color);
+            border-radius: 8px;
+            padding: 30px;
+            text-align: center;
+            background: var(--light-bg);
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        
+        .upload-area:hover {
+            border-color: var(--primary-color);
+            background: rgba(79, 70, 229, 0.05);
+        }
+        
+        .upload-area.dragover {
+            border-color: var(--primary-color);
+            background: rgba(79, 70, 229, 0.1);
+        }
+        
+        .file-input {
+            display: none;
+        }
+        
+        .upload-icon {
+            font-size: 3rem;
+            color: var(--text-secondary);
+            margin-bottom: 15px;
+        }
+        
+        .upload-text {
+            color: var(--text-secondary);
+            margin-bottom: 10px;
+        }
+        
+        .file-info {
+            background: var(--light-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 15px;
+            display: none;
+        }
+        
+        .file-name {
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 5px;
+        }
+        
+        .file-size {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%);
+            border: none;
+            border-radius: 8px;
+            padding: 12px 30px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(79, 70, 229, 0.3);
+        }
+        
+        .btn-primary:disabled {
+            background: var(--text-secondary);
+            transform: none;
+            box-shadow: none;
+        }
+        
+        .result-area {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 20px;
+            min-height: 300px;
+            font-family: 'Courier New', monospace;
+            white-space: pre-wrap;
+            overflow-y: auto;
+            max-height: 500px;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: var(--text-secondary);
+        }
+        
+        .error {
+            color: var(--danger-color);
+            background: rgba(239, 68, 68, 0.1);
+            border: 1px solid rgba(239, 68, 68, 0.2);
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 15px;
+        }
+        
+        .success {
+            color: var(--success-color);
+            background: rgba(16, 185, 129, 0.1);
+            border: 1px solid rgba(16, 185, 129, 0.2);
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 15px;
+        }
+        
+        .progress {
+            height: 8px;
+            border-radius: 4px;
+            background: var(--light-bg);
+            margin-top: 15px;
+            overflow: hidden;
+        }
+        
+        .progress-bar {
+            background: linear-gradient(90deg, var(--primary-color) 0%, var(--primary-light) 100%);
+            height: 100%;
+            transition: width 0.3s ease;
+        }
+
+        .mode-tabs {
+            border-bottom: 1px solid var(--border-color);
+            margin-bottom: 20px;
+        }
+
+        .mode-tabs .nav-link {
+            color: var(--text-secondary);
+            border: 0;
+            border-bottom: 3px solid transparent;
+            border-radius: 0;
+            font-weight: 600;
+            padding: 10px 18px;
+        }
+
+        .mode-tabs .nav-link.active {
+            color: var(--primary-color);
+            background: transparent;
+            border-bottom-color: var(--primary-color);
+        }
+
+        .batch-summary {
+            display: grid;
+            gap: 12px;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            margin-bottom: 16px;
+        }
+
+        .summary-item {
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 12px;
+            background: var(--light-bg);
+        }
+
+        .summary-value {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            line-height: 1;
+        }
+
+        .summary-label {
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+            margin-top: 6px;
+        }
+
+        .batch-table {
+            font-size: 0.92rem;
+        }
+
+        .batch-result-item {
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            margin-bottom: 12px;
+            overflow: hidden;
+            background: var(--card-bg);
+        }
+
+        .batch-result-header {
+            align-items: center;
+            background: var(--light-bg);
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            gap: 10px;
+            justify-content: space-between;
+            padding: 10px 12px;
+        }
+
+        .batch-result-body {
+            padding: 12px;
+        }
+
+        .batch-result-body pre {
+            background: #0f172a;
+            border-radius: 6px;
+            color: #e2e8f0;
+            margin: 0;
+            max-height: 260px;
+            overflow: auto;
+            padding: 12px;
+            white-space: pre-wrap;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="row">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header">
+                        <h5 class="mb-0">
+                            <i class="fas fa-balance-scale me-2"></i>
+                            识别对比工具
+                        </h5>
+                        <small class="opacity-75">上传识别结果文件和标注文件进行对比分析</small>
+                    </div>
+                    <div class="card-body">
+                        <ul class="nav mode-tabs" role="tablist">
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link active" id="singleModeTab" data-bs-toggle="tab" data-bs-target="#singleModePane" type="button" role="tab">
+                                    <i class="fas fa-file me-2"></i>单文件对比
+                                </button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link" id="batchModeTab" data-bs-toggle="tab" data-bs-target="#batchModePane" type="button" role="tab">
+                                    <i class="fas fa-layer-group me-2"></i>批量对比
+                                </button>
+                            </li>
+                        </ul>
+
+                        <div class="tab-content">
+                            <div class="tab-pane fade show active" id="singleModePane" role="tabpanel" aria-labelledby="singleModeTab">
+                                <div class="row">
+                                    <!-- 识别结果文件上传 -->
+                                    <div class="col-md-6">
+                                        <h6 class="mb-3">
+                                            <i class="fas fa-file-audio me-2"></i>
+                                            识别结果文件
+                                        </h6>
+                                        <div class="upload-area" id="resultUploadArea">
+                                            <div class="upload-icon">
+                                                <i class="fas fa-cloud-upload-alt"></i>
+                                            </div>
+                                            <div class="upload-text">
+                                                <strong>点击或拖拽文件到此处</strong>
+                                            </div>
+                                            <div class="text-muted small">
+                                                支持所有文本格式文件
+                                            </div>
+                                            <input type="file" class="file-input" id="resultFile">
+                                        </div>
+                                        <div class="file-info" id="resultFileInfo">
+                                            <div class="d-flex justify-content-between align-items-start">
+                                                <div class="flex-grow-1">
+                                                    <div class="file-name" id="resultFileName"></div>
+                                                    <div class="file-size" id="resultFileSize"></div>
+                                                </div>
+                                                <div class="btn-group-vertical btn-group-sm ms-2">
+                                                    <button type="button" class="btn btn-outline-primary btn-sm" id="resultViewBtn" title="查看文本内容">
+                                                        <i class="fas fa-eye"></i>
+                                                    </button>
+                                                    <button type="button" class="btn btn-outline-danger btn-sm" id="resultDeleteBtn" title="删除文件">
+                                                        <i class="fas fa-trash"></i>
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- 标注文件上传 -->
+                                    <div class="col-md-6">
+                                        <h6 class="mb-3">
+                                            <i class="fas fa-file-alt me-2"></i>
+                                            标注文件
+                                        </h6>
+                                        <div class="upload-area" id="labelUploadArea">
+                                            <div class="upload-icon">
+                                                <i class="fas fa-cloud-upload-alt"></i>
+                                            </div>
+                                            <div class="upload-text">
+                                                <strong>点击或拖拽文件到此处</strong>
+                                            </div>
+                                            <div class="text-muted small">
+                                                支持所有文本格式文件
+                                            </div>
+                                            <input type="file" class="file-input" id="labelFile">
+                                        </div>
+                                        <div class="file-info" id="labelFileInfo">
+                                            <div class="d-flex justify-content-between align-items-start">
+                                                <div class="flex-grow-1">
+                                                    <div class="file-name" id="labelFileName"></div>
+                                                    <div class="file-size" id="labelFileSize"></div>
+                                                </div>
+                                                <div class="btn-group-vertical btn-group-sm ms-2">
+                                                    <button type="button" class="btn btn-outline-primary btn-sm" id="labelViewBtn" title="查看文本内容">
+                                                        <i class="fas fa-eye"></i>
+                                                    </button>
+                                                    <button type="button" class="btn btn-outline-danger btn-sm" id="labelDeleteBtn" title="删除文件">
+                                                        <i class="fas fa-trash"></i>
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- 操作按钮 -->
+                                <div class="text-center mt-4">
+                                    <button type="button" class="btn btn-primary btn-lg" id="compareBtn" disabled>
+                                        <i class="fas fa-play me-2"></i>
+                                        开始对比分析
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="tab-pane fade" id="batchModePane" role="tabpanel" aria-labelledby="batchModeTab">
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <h6 class="mb-3">
+                                            <i class="fas fa-file-audio me-2"></i>
+                                            识别结果文件
+                                        </h6>
+                                        <div class="upload-area" id="batchResultUploadArea">
+                                            <div class="upload-icon">
+                                                <i class="fas fa-cloud-upload-alt"></i>
+                                            </div>
+                                            <div class="upload-text">
+                                                <strong>选择或拖拽一批文件</strong>
+                                            </div>
+                                            <div class="text-muted small">
+                                                最多 50 个文件
+                                            </div>
+                                            <input type="file" class="file-input" id="batchResultFiles" multiple>
+                                        </div>
+                                        <div class="file-info" id="batchResultInfo">
+                                            <div class="file-name" id="batchResultCount"></div>
+                                            <div class="file-size" id="batchResultSize"></div>
+                                        </div>
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <h6 class="mb-3">
+                                            <i class="fas fa-file-alt me-2"></i>
+                                            标注文件
+                                        </h6>
+                                        <div class="upload-area" id="batchLabelUploadArea">
+                                            <div class="upload-icon">
+                                                <i class="fas fa-cloud-upload-alt"></i>
+                                            </div>
+                                            <div class="upload-text">
+                                                <strong>选择或拖拽一批文件</strong>
+                                            </div>
+                                            <div class="text-muted small">
+                                                最多 50 个文件
+                                            </div>
+                                            <input type="file" class="file-input" id="batchLabelFiles" multiple>
+                                        </div>
+                                        <div class="file-info" id="batchLabelInfo">
+                                            <div class="file-name" id="batchLabelCount"></div>
+                                            <div class="file-size" id="batchLabelSize"></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="table-responsive mt-4" id="batchMappingWrap" style="display: none;">
+                                    <table class="table table-sm align-middle batch-table">
+                                        <thead>
+                                            <tr>
+                                                <th style="width: 70px;">状态</th>
+                                                <th>识别结果</th>
+                                                <th>标注文件</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="batchMappingBody"></tbody>
+                                    </table>
+                                </div>
+
+                                <div class="text-center mt-4">
+                                    <button type="button" class="btn btn-primary btn-lg" id="batchCompareBtn" disabled>
+                                        <i class="fas fa-play me-2"></i>
+                                        开始批量对比
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- 进度条 -->
+                        <div class="progress" id="progressBar" style="display: none;">
+                            <div class="progress-bar" role="progressbar" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 结果显示区域 -->
+        <div class="row" id="resultSection" style="display: none;">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">
+                            <i class="fas fa-chart-line me-2"></i>
+                            对比结果
+                        </h5>
+                        <button type="button" class="btn btn-outline-primary btn-sm" id="copyResultBtn" title="复制结果">
+                            <i class="fas fa-copy me-1"></i>复制
+                        </button>
+                    </div>
+                    <div class="card-body">
+                        <div class="result-area" id="resultContent">
+                            <!-- 结果将在这里显示 -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 文本查看模态框 -->
+    <div class="modal fade" id="textViewModal" tabindex="-1" aria-labelledby="textViewModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="textViewModalLabel">
+                        <i class="fas fa-file-alt me-2"></i>
+                        文件内容预览
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <strong>文件名：</strong><span id="modalFileName"></span>
+                    </div>
+                    <div class="border rounded p-3" style="background-color: #f8f9fa; max-height: 400px; overflow-y: auto;">
+                        <pre id="modalFileContent" style="margin: 0; white-space: pre-wrap; font-family: 'Courier New', monospace; font-size: 14px;"></pre>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                        <i class="fas fa-times me-2"></i>关闭
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script src="{{ url_for('static', filename='js/jquery-3.6.0.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/bootstrap.bundle.min.js') }}"></script>
+    <script>
+        $(document).ready(function() {
+            let resultFile = null;
+            let labelFile = null;
+            let batchResultFiles = [];
+            let batchLabelFiles = [];
+            let batchPairs = [];
+            
+            // 文件上传处理函数
+            function setupFileUpload(uploadAreaId, fileInputId, fileInfoId, fileNameId, fileSizeId, fileVar) {
+                const uploadArea = document.getElementById(uploadAreaId);
+                const fileInput = document.getElementById(fileInputId);
+                const fileInfo = document.getElementById(fileInfoId);
+                const fileName = document.getElementById(fileNameId);
+                const fileSize = document.getElementById(fileSizeId);
+                
+                // 点击上传区域触发文件选择
+                uploadArea.addEventListener('click', () => {
+                    fileInput.click();
+                });
+                
+                // 文件选择处理
+                fileInput.addEventListener('change', (e) => {
+                    const file = e.target.files[0];
+                    if (file) {
+                        handleFileSelect(file, fileInfo, fileName, fileSize, fileVar);
+                    }
+                });
+                
+                // 拖拽处理
+                uploadArea.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    uploadArea.classList.add('dragover');
+                });
+                
+                uploadArea.addEventListener('dragleave', () => {
+                    uploadArea.classList.remove('dragover');
+                });
+                
+                uploadArea.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    uploadArea.classList.remove('dragover');
+                    const file = e.dataTransfer.files[0];
+                    if (file) {
+                        fileInput.files = e.dataTransfer.files;
+                        handleFileSelect(file, fileInfo, fileName, fileSize, fileVar);
+                    }
+                });
+            }
+            
+            // 处理文件选择
+            function handleFileSelect(file, fileInfo, fileName, fileSize, fileVar) {
+                fileName.textContent = file.name;
+                fileSize.textContent = formatFileSize(file.size);
+                fileInfo.style.display = 'block';
+                
+                // 更新全局变量
+                if (fileVar === 'result') {
+                    resultFile = file;
+                } else {
+                    labelFile = file;
+                }
+                
+                // 检查是否可以启用对比按钮
+                checkCompareButton();
+            }
+            
+            // 删除文件函数
+            function deleteFile(fileVar) {
+                if (fileVar === 'result') {
+                    resultFile = null;
+                    document.getElementById('resultFile').value = '';
+                    document.getElementById('resultFileInfo').style.display = 'none';
+                } else {
+                    labelFile = null;
+                    document.getElementById('labelFile').value = '';
+                    document.getElementById('labelFileInfo').style.display = 'none';
+                }
+                checkCompareButton();
+            }
+            
+            // 查看文件内容函数
+            function viewFileContent(file, fileName) {
+                if (!file) return;
+                
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    document.getElementById('modalFileName').textContent = fileName;
+                    document.getElementById('modalFileContent').textContent = e.target.result;
+                    
+                    // 显示模态框
+                    const modal = new bootstrap.Modal(document.getElementById('textViewModal'));
+                    modal.show();
+                };
+                reader.readAsText(file, 'UTF-8');
+            }
+            
+            // 格式化文件大小
+            function formatFileSize(bytes) {
+                if (bytes === 0) return '0 Bytes';
+                const k = 1024;
+                const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+                const i = Math.floor(Math.log(bytes) / Math.log(k));
+                return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+            }
+
+            function escapeHtml(value) {
+                return String(value || '')
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#039;');
+            }
+            
+            // 检查对比按钮状态
+            function checkCompareButton() {
+                const compareBtn = document.getElementById('compareBtn');
+                if (resultFile && labelFile) {
+                    compareBtn.disabled = false;
+                } else {
+                    compareBtn.disabled = true;
+                }
+            }
+
+            function normalizeBatchKey(fileName, role) {
+                const suffixes = {
+                    recognition: [
+                        'recognition_result', 'recognize_result', 'asr_result',
+                        'result', 'recognition', 'recognize', 'rec', 'asr', 'hyp',
+                        '识别结果', '识别', '结果'
+                    ],
+                    annotation: [
+                        'annotation_result', 'label_result', 'reference_result',
+                        'annotation', 'label', 'reference', 'truth', 'ref', 'gt',
+                        'biaozhu', '标注结果', '标注', '参考', '答案'
+                    ]
+                };
+                const baseName = String(fileName || '').split(/[\\/]/).pop();
+                let key = baseName.replace(/\.[^.]*$/, '').toLowerCase();
+                key = key.replace(/[\s\[\]\(\)（）]+/g, '_').replace(/_+/g, '_').replace(/^[._\-\s]+|[._\-\s]+$/g, '');
+
+                suffixes[role].sort((a, b) => b.length - a.length).some((suffix) => {
+                    return ['_', '-', '.', ' ', ''].some((sep) => {
+                        const token = sep + suffix;
+                        if (key.endsWith(token) && key.length > token.length) {
+                            key = key.slice(0, -token.length).replace(/[._\-\s]+$/g, '');
+                            return true;
+                        }
+                        return false;
+                    });
+                });
+
+                return key;
+            }
+
+            function formatFilesSummary(files) {
+                const totalSize = files.reduce((sum, file) => sum + file.size, 0);
+                return {
+                    countText: files.length + ' 个文件',
+                    sizeText: formatFileSize(totalSize)
+                };
+            }
+
+            function setupBatchFileUpload(uploadAreaId, fileInputId, fileType) {
+                const uploadArea = document.getElementById(uploadAreaId);
+                const fileInput = document.getElementById(fileInputId);
+
+                uploadArea.addEventListener('click', () => {
+                    fileInput.click();
+                });
+
+                fileInput.addEventListener('change', (e) => {
+                    handleBatchFiles(Array.from(e.target.files), fileType);
+                });
+
+                uploadArea.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    uploadArea.classList.add('dragover');
+                });
+
+                uploadArea.addEventListener('dragleave', () => {
+                    uploadArea.classList.remove('dragover');
+                });
+
+                uploadArea.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    uploadArea.classList.remove('dragover');
+                    handleBatchFiles(Array.from(e.dataTransfer.files), fileType);
+                });
+            }
+
+            function handleBatchFiles(files, fileType) {
+                if (fileType === 'result') {
+                    batchResultFiles = files.slice(0, 50);
+                    const summary = formatFilesSummary(batchResultFiles);
+                    $('#batchResultCount').text(summary.countText);
+                    $('#batchResultSize').text(summary.sizeText);
+                    $('#batchResultInfo').toggle(batchResultFiles.length > 0);
+                } else {
+                    batchLabelFiles = files.slice(0, 50);
+                    const summary = formatFilesSummary(batchLabelFiles);
+                    $('#batchLabelCount').text(summary.countText);
+                    $('#batchLabelSize').text(summary.sizeText);
+                    $('#batchLabelInfo').toggle(batchLabelFiles.length > 0);
+                }
+                rebuildBatchPairs();
+            }
+
+            function rebuildBatchPairs() {
+                const labelMap = {};
+                batchLabelFiles.forEach((file) => {
+                    const key = normalizeBatchKey(file.name, 'annotation');
+                    if (!labelMap[key]) labelMap[key] = [];
+                    labelMap[key].push(file);
+                });
+
+                batchPairs = batchResultFiles.map((file, index) => {
+                    const key = normalizeBatchKey(file.name, 'recognition');
+                    const matches = labelMap[key] || [];
+                    if (matches.length === 1) {
+                        return {
+                            index: index + 1,
+                            status: 'matched',
+                            recognition: file,
+                            annotation: matches[0],
+                            error: ''
+                        };
+                    }
+                    return {
+                        index: index + 1,
+                        status: matches.length > 1 ? 'ambiguous' : 'unmatched',
+                        recognition: file,
+                        annotation: null,
+                        annotationNames: matches.map((item) => item.name),
+                        error: matches.length > 1 ? '匹配不唯一' : '未匹配'
+                    };
+                });
+
+                renderBatchMapping();
+                $('#batchCompareBtn').prop('disabled', batchPairs.filter((pair) => pair.status === 'matched').length === 0);
+            }
+
+            function batchStatusBadge(status) {
+                if (status === 'matched' || status === 'success') {
+                    return '<span class="badge bg-success">匹配</span>';
+                }
+                if (status === 'unmatched') {
+                    return '<span class="badge bg-warning text-dark">未匹配</span>';
+                }
+                if (status === 'failed' || status === 'ambiguous') {
+                    return '<span class="badge bg-danger">异常</span>';
+                }
+                return '<span class="badge bg-secondary">等待</span>';
+            }
+
+            function renderBatchMapping() {
+                if (!batchResultFiles.length && !batchLabelFiles.length) {
+                    $('#batchMappingWrap').hide();
+                    $('#batchMappingBody').empty();
+                    return;
+                }
+
+                const rows = batchPairs.map((pair) => {
+                    const annotationName = pair.annotation
+                        ? pair.annotation.name
+                        : (pair.annotationNames && pair.annotationNames.length ? pair.annotationNames.join('、') : pair.error);
+                    return '<tr>' +
+                        '<td>' + batchStatusBadge(pair.status) + '</td>' +
+                        '<td>' + escapeHtml(pair.recognition.name) + '</td>' +
+                        '<td>' + escapeHtml(annotationName) + '</td>' +
+                        '</tr>';
+                }).join('');
+
+                $('#batchMappingBody').html(rows || '<tr><td colspan="3" class="text-muted">等待文件选择</td></tr>');
+                $('#batchMappingWrap').show();
+            }
+
+            function renderBatchResults(response) {
+                const summary = response.summary || {};
+                const items = response.items || [];
+                const unused = response.unused_annotations || [];
+
+                const summaryHtml = '<div class="batch-summary">' +
+                    '<div class="summary-item"><div class="summary-value">' + (summary.total || 0) + '</div><div class="summary-label">总任务</div></div>' +
+                    '<div class="summary-item"><div class="summary-value">' + (summary.success || 0) + '</div><div class="summary-label">成功</div></div>' +
+                    '<div class="summary-item"><div class="summary-value">' + (summary.failed || 0) + '</div><div class="summary-label">失败</div></div>' +
+                    '<div class="summary-item"><div class="summary-value">' + (summary.unmatched || 0) + '</div><div class="summary-label">未匹配</div></div>' +
+                    '</div>';
+
+                const itemHtml = items.map((item) => {
+                    const badge = item.status === 'success'
+                        ? '<span class="badge bg-success">成功</span>'
+                        : (item.status === 'unmatched' ? '<span class="badge bg-warning text-dark">未匹配</span>' : '<span class="badge bg-danger">失败</span>');
+                    const title = escapeHtml(item.recognition_name || '') + ' / ' + escapeHtml(item.annotation_name || '-');
+                    const body = item.status === 'success'
+                        ? '<pre>' + escapeHtml(item.result || '') + '</pre>'
+                        : '<div class="error mb-0"><i class="fas fa-exclamation-triangle me-2"></i>' + escapeHtml(item.error || '对比失败') + '</div>';
+                    return '<div class="batch-result-item">' +
+                        '<div class="batch-result-header"><div>' + title + '</div>' + badge + '</div>' +
+                        '<div class="batch-result-body">' + body + '</div>' +
+                        '</div>';
+                }).join('');
+
+                const unusedHtml = unused.length
+                    ? '<div class="error"><strong>未使用的标注文件：</strong>' + escapeHtml(unused.join('、')) + '</div>'
+                    : '';
+
+                $('#resultContent').html(summaryHtml + itemHtml + unusedHtml);
+            }
+            
+            // 设置文件上传
+            setupFileUpload('resultUploadArea', 'resultFile', 'resultFileInfo', 'resultFileName', 'resultFileSize', 'result');
+            setupFileUpload('labelUploadArea', 'labelFile', 'labelFileInfo', 'labelFileName', 'labelFileSize', 'label');
+            setupBatchFileUpload('batchResultUploadArea', 'batchResultFiles', 'result');
+            setupBatchFileUpload('batchLabelUploadArea', 'batchLabelFiles', 'label');
+            
+            // 绑定删除按钮事件
+            $('#resultDeleteBtn').click(function() {
+                deleteFile('result');
+            });
+            
+            $('#labelDeleteBtn').click(function() {
+                deleteFile('label');
+            });
+            
+            // 绑定查看按钮事件
+            $('#resultViewBtn').click(function() {
+                if (resultFile) {
+                    viewFileContent(resultFile, resultFile.name);
+                } else {
+                    alert('请先上传识别结果文件');
+                }
+            });
+            
+            $('#labelViewBtn').click(function() {
+                if (labelFile) {
+                    viewFileContent(labelFile, labelFile.name);
+                } else {
+                    alert('请先上传标注文件');
+                }
+            });
+            
+            // 对比按钮点击事件
+            $('#compareBtn').click(function() {
+                if (!resultFile || !labelFile) {
+                    alert('请先上传识别结果文件和标注文件');
+                    return;
+                }
+                
+                const formData = new FormData();
+                formData.append('recognition_file', resultFile);
+                formData.append('annotation_file', labelFile);
+                
+                // 显示进度条
+                $('#progressBar').show();
+                $('.progress-bar').css('width', '0%');
+                
+                // 禁用按钮
+                $(this).prop('disabled', true).html('<i class="fas fa-spinner fa-spin me-2"></i>处理中...');
+                
+                // 模拟进度
+                let progress = 0;
+                const progressInterval = setInterval(() => {
+                    progress += Math.random() * 30;
+                    if (progress > 90) progress = 90;
+                    $('.progress-bar').css('width', progress + '%');
+                }, 200);
+                
+                // 发送请求
+                $.ajax({
+                    url: '/kfpt/tools/compare',
+                    type: 'POST',
+                    data: formData,
+                    processData: false,
+                    contentType: false,
+                    success: function(response) {
+                        clearInterval(progressInterval);
+                        $('.progress-bar').css('width', '100%');
+                        
+                        setTimeout(() => {
+                            $('#progressBar').hide();
+                            $('#resultSection').show();
+                            $('#resultContent').html('<pre>' + escapeHtml(response.result) + '</pre>');
+                            
+                            // 滚动到结果区域
+                            $('html, body').animate({
+                                scrollTop: $('#resultSection').offset().top - 20
+                            }, 500);
+                        }, 500);
+                    },
+                    error: function(xhr, status, error) {
+                        clearInterval(progressInterval);
+                        $('#progressBar').hide();
+                        
+                        let errorMsg = '对比分析失败';
+                        if (xhr.responseJSON && xhr.responseJSON.error) {
+                            errorMsg = xhr.responseJSON.error;
+                        }
+                        
+                        $('#resultSection').show();
+                        $('#resultContent').html('<div class="error"><i class="fas fa-exclamation-triangle me-2"></i>' + escapeHtml(errorMsg) + '</div>');
+                    },
+                    complete: function() {
+                        // 恢复按钮状态
+                        $('#compareBtn').prop('disabled', false).html('<i class="fas fa-play me-2"></i>开始对比分析');
+                    }
+                });
+            });
+
+            $('#batchCompareBtn').click(function() {
+                const matchedPairs = batchPairs.filter((pair) => pair.status === 'matched');
+                if (!matchedPairs.length) {
+                    alert('没有可对比的文件映射');
+                    return;
+                }
+
+                const formData = new FormData();
+                batchResultFiles.forEach((file) => {
+                    formData.append('recognition_files', file);
+                });
+                batchLabelFiles.forEach((file) => {
+                    formData.append('annotation_files', file);
+                });
+
+                $('#progressBar').show();
+                $('.progress-bar').css('width', '0%');
+                $(this).prop('disabled', true).html('<i class="fas fa-spinner fa-spin me-2"></i>批量处理中...');
+
+                let progress = 0;
+                const progressInterval = setInterval(() => {
+                    progress += Math.random() * 18;
+                    if (progress > 90) progress = 90;
+                    $('.progress-bar').css('width', progress + '%');
+                }, 300);
+
+                $.ajax({
+                    url: '/kfpt/tools/compare/batch',
+                    type: 'POST',
+                    data: formData,
+                    processData: false,
+                    contentType: false,
+                    success: function(response) {
+                        clearInterval(progressInterval);
+                        $('.progress-bar').css('width', '100%');
+
+                        setTimeout(() => {
+                            $('#progressBar').hide();
+                            $('#resultSection').show();
+                            renderBatchResults(response);
+
+                            $('html, body').animate({
+                                scrollTop: $('#resultSection').offset().top - 20
+                            }, 500);
+                        }, 500);
+                    },
+                    error: function(xhr) {
+                        clearInterval(progressInterval);
+                        $('#progressBar').hide();
+
+                        let errorMsg = '批量对比失败';
+                        if (xhr.responseJSON && xhr.responseJSON.error) {
+                            errorMsg = xhr.responseJSON.error;
+                        }
+
+                        $('#resultSection').show();
+                        $('#resultContent').html('<div class="error"><i class="fas fa-exclamation-triangle me-2"></i>' + escapeHtml(errorMsg) + '</div>');
+                    },
+                    complete: function() {
+                        $('#batchCompareBtn').prop('disabled', matchedPairs.length === 0).html('<i class="fas fa-play me-2"></i>开始批量对比');
+                    }
+                });
+            });
+            
+            // 复制结果按钮事件
+            $('#copyResultBtn').click(function() {
+                const resultText = $('#resultContent').text();
+                if (resultText.trim() === '' || resultText.includes('结果将在这里显示')) {
+                    alert('暂无结果可复制');
+                    return;
+                }
+                
+                // 创建临时文本区域
+                const tempTextArea = document.createElement('textarea');
+                tempTextArea.value = resultText;
+                document.body.appendChild(tempTextArea);
+                
+                // 选择并复制文本
+                tempTextArea.select();
+                tempTextArea.setSelectionRange(0, 99999); // 移动端兼容
+                
+                try {
+                    document.execCommand('copy');
+                    // 更新按钮状态
+                    const originalHtml = $(this).html();
+                    $(this).html('<i class="fas fa-check me-1"></i>已复制');
+                    $(this).removeClass('btn-outline-primary').addClass('btn-success');
+                    
+                    // 2秒后恢复原状态
+                    setTimeout(() => {
+                        $(this).html(originalHtml);
+                        $(this).removeClass('btn-success').addClass('btn-outline-primary');
+                    }, 2000);
+                } catch (err) {
+                    alert('复制失败，请手动选择文本复制');
+                }
+                
+                // 移除临时文本区域
+                document.body.removeChild(tempTextArea);
+            });
+        });
+    </script>
+</body>
+</html>

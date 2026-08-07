@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>语音合成</title>
+    <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='favicon.ico') }}">
+    <link href="{{ url_for('static', filename='css/bootstrap.min.css') }}" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/font-awesome.min.css') }}">
+    <style>
+        :root {
+            --page-bg: #f7fafc;
+            --panel-bg: #ffffff;
+            --border: #dbe3ef;
+            --text-main: #162033;
+            --text-muted: #697386;
+            --active: #16a34a;
+            --active-soft: #e9f8ef;
+            --blue: #2563eb;
+        }
+
+        body {
+            margin: 0;
+            background: var(--page-bg);
+            color: var(--text-main);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+            overflow: visible;
+        }
+
+        .synthesis-workspace {
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            padding: 10px 12px 12px;
+            gap: 8px;
+        }
+
+        .workspace-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            min-height: 34px;
+        }
+
+        .workspace-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 1.05rem;
+            font-weight: 700;
+            margin: 0;
+        }
+
+        .workspace-title i {
+            color: var(--blue);
+        }
+
+        .workspace-note {
+            color: var(--text-muted);
+            font-size: 0.82rem;
+            margin: 0;
+            white-space: nowrap;
+        }
+
+        .synthesis-tabs {
+            display: flex;
+            gap: 8px;
+            border-bottom: 1px solid var(--border);
+            background: var(--panel-bg);
+            padding: 6px 6px 0;
+            border-radius: 8px 8px 0 0;
+            overflow-x: auto;
+            flex: 0 0 auto;
+        }
+
+        .synthesis-tabs .nav-link {
+            border: 1px solid transparent;
+            border-bottom: 0;
+            color: var(--text-muted);
+            font-weight: 650;
+            min-height: 34px;
+            padding: 7px 14px;
+            border-radius: 8px 8px 0 0;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            white-space: nowrap;
+        }
+
+        .synthesis-tabs .nav-link.active {
+            color: var(--active);
+            background: var(--active-soft);
+            border-color: #b8e7c7;
+        }
+
+        .synthesis-body {
+            min-height: 0;
+            flex: 0 0 auto;
+            background: var(--panel-bg);
+            border: 1px solid var(--border);
+            border-top: 0;
+            border-radius: 0 0 8px 8px;
+            overflow: hidden;
+        }
+
+        .tab-content,
+        .tab-pane {
+            min-height: 0;
+        }
+
+        .tab-pane {
+            transition: none;
+        }
+
+        .tab-pane.fade {
+            opacity: 1;
+        }
+
+        .synthesis-frame {
+            width: 100%;
+            height: 440px;
+            min-height: 360px;
+            border: 0;
+            display: block;
+            background: #fff;
+        }
+
+        .loading-pane {
+            min-height: 420px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-muted);
+            gap: 10px;
+            font-size: 0.92rem;
+        }
+
+        @media (max-width: 768px) {
+            .synthesis-workspace {
+                padding: 8px;
+            }
+
+            .workspace-head {
+                align-items: flex-start;
+                flex-direction: column;
+                gap: 4px;
+            }
+
+            .workspace-note {
+                white-space: normal;
+            }
+
+            .synthesis-tabs .nav-link {
+                padding: 8px 12px;
+                font-size: 0.92rem;
+            }
+
+            .synthesis-frame {
+                height: 620px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <main class="synthesis-workspace">
+        <header class="workspace-head">
+            <h1 class="workspace-title">
+                <i class="fas fa-volume-up"></i>
+                <span>语音合成</span>
+            </h1>
+            <p class="workspace-note">在线语音合成、超拟人合成、一句话复刻统一入口</p>
+        </header>
+
+        <ul class="nav synthesis-tabs" id="synthesisGroupTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" id="basic-synthesis-tab" data-bs-toggle="tab" data-bs-target="#basic-synthesis" type="button" role="tab" aria-controls="basic-synthesis" aria-selected="true" data-frame-src="/kfpt/synthesis/basic">
+                    <i class="fas fa-volume-up"></i>
+                    在线语音合成
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="super-smart-synthesis-tab" data-bs-toggle="tab" data-bs-target="#super-smart-synthesis" type="button" role="tab" aria-controls="super-smart-synthesis" aria-selected="false" data-frame-src="/kfpt/super_smart_tts">
+                    <i class="fas fa-magic"></i>
+                    超拟人合成
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="voice-clone-synthesis-tab" data-bs-toggle="tab" data-bs-target="#voice-clone-synthesis" type="button" role="tab" aria-controls="voice-clone-synthesis" aria-selected="false" data-frame-src="/kfpt/voice_clone">
+                    <i class="fas fa-clone"></i>
+                    一句话复刻
+                </button>
+            </li>
+        </ul>
+
+        <section class="synthesis-body">
+            <div class="tab-content" id="synthesisGroupTabContent">
+                <div class="tab-pane fade show active" id="basic-synthesis" role="tabpanel" aria-labelledby="basic-synthesis-tab">
+                    <iframe class="synthesis-frame" title="在线语音合成" src="/kfpt/synthesis/basic"></iframe>
+                </div>
+                <div class="tab-pane fade" id="super-smart-synthesis" role="tabpanel" aria-labelledby="super-smart-synthesis-tab">
+                    <div class="loading-pane">
+                        <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                        <span>正在加载超拟人合成...</span>
+                    </div>
+                </div>
+                <div class="tab-pane fade" id="voice-clone-synthesis" role="tabpanel" aria-labelledby="voice-clone-synthesis-tab">
+                    <div class="loading-pane">
+                        <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                        <span>正在加载一句话复刻...</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script src="{{ url_for('static', filename='js/bootstrap.bundle.min.js') }}"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const tabButtons = document.querySelectorAll('#synthesisGroupTabs button[data-bs-toggle="tab"]');
+            const legacyMap = {
+                'super-smart-tts': 'super-smart-synthesis-tab',
+                'voice-clone': 'voice-clone-synthesis-tab',
+                'basic': 'basic-synthesis-tab'
+            };
+
+            function ensureFrame(button) {
+                const targetSelector = button.getAttribute('data-bs-target');
+                const pane = document.querySelector(targetSelector);
+                if (!pane || pane.querySelector('iframe')) return;
+
+                const iframe = document.createElement('iframe');
+                iframe.className = 'synthesis-frame';
+                iframe.title = button.textContent.trim();
+                iframe.src = button.getAttribute('data-frame-src');
+                iframe.addEventListener('load', function() {
+                    resizeChildFrame(iframe);
+                    setTimeout(() => resizeChildFrame(iframe), 250);
+                    setTimeout(() => resizeChildFrame(iframe), 900);
+                });
+                pane.innerHTML = '';
+                pane.appendChild(iframe);
+            }
+
+            function getDocumentHeight(doc) {
+                if (!doc || !doc.body || !doc.documentElement) return 0;
+                const childBottom = Array.from(doc.body.children).reduce((maxBottom, child) => {
+                    const rect = child.getBoundingClientRect();
+                    return Math.max(maxBottom, rect.bottom + (doc.defaultView?.scrollY || 0));
+                }, 0);
+                if (childBottom > 0) {
+                    return childBottom;
+                }
+                return Math.max(doc.body.scrollHeight, doc.body.offsetHeight);
+            }
+
+            function notifyParentHeight() {
+                const childBottom = Array.from(document.body.children).reduce((maxBottom, child) => {
+                    const rect = child.getBoundingClientRect();
+                    return Math.max(maxBottom, rect.bottom + window.scrollY);
+                }, 0);
+                const height = childBottom > 0
+                    ? childBottom
+                    : Math.max(document.body.scrollHeight, document.body.offsetHeight);
+                try {
+                    window.parent.postMessage({ type: 'kfpt:resize-frame', height: height + 2 }, '*');
+                } catch (error) {
+                    // Parent may not be available when the page is opened directly.
+                }
+            }
+
+            function resizeChildFrame(iframe) {
+                if (!iframe || iframe.offsetParent === null) return;
+                try {
+                    const doc = iframe.contentDocument || iframe.contentWindow?.document;
+                    const nextHeight = Math.max(360, Math.min(getDocumentHeight(doc) + 2, 2600));
+                    iframe.style.height = `${nextHeight}px`;
+                } catch (error) {
+                    iframe.style.height = '520px';
+                }
+                notifyParentHeight();
+            }
+
+            function resizeActiveFrame() {
+                const frame = document.querySelector('.tab-pane.active iframe');
+                if (frame) {
+                    resizeChildFrame(frame);
+                } else {
+                    notifyParentHeight();
+                }
+            }
+
+            tabButtons.forEach(function(button) {
+                button.addEventListener('show.bs.tab', function(event) {
+                    ensureFrame(event.target);
+                });
+
+                button.addEventListener('shown.bs.tab', function(event) {
+                    ensureFrame(event.target);
+                    requestAnimationFrame(resizeActiveFrame);
+                    setTimeout(resizeActiveFrame, 400);
+                });
+            });
+
+            const requested = new URLSearchParams(window.location.search).get('tab') || window.location.hash.substring(1);
+            const requestedTabId = legacyMap[requested];
+            if (requestedTabId) {
+                const requestedButton = document.getElementById(requestedTabId);
+                if (requestedButton) {
+                    bootstrap.Tab.getOrCreateInstance(requestedButton).show();
+                }
+            }
+
+            const initialFrame = document.querySelector('.tab-pane.active iframe');
+            if (initialFrame) {
+                initialFrame.addEventListener('load', function() {
+                    resizeChildFrame(initialFrame);
+                    setTimeout(() => resizeChildFrame(initialFrame), 250);
+                    setTimeout(() => resizeChildFrame(initialFrame), 900);
+                });
+            }
+
+            window.addEventListener('resize', resizeActiveFrame);
+            window.addEventListener('message', function(event) {
+                if (event.data && event.data.type === 'kfpt:resize-frame') {
+                    resizeActiveFrame();
+                }
+            });
+            setTimeout(resizeActiveFrame, 100);
+            setTimeout(resizeActiveFrame, 700);
+        });
+    </script>
+</body>
+
+</html>

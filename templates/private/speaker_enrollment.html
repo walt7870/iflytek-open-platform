@@ -1,0 +1,1325 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>声纹注册 - 私有化引擎能力</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            font-weight: 700;
+        }
+
+        .header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+
+        .content {
+            padding: 40px;
+        }
+
+        .section {
+            margin-bottom: 40px;
+            padding: 30px;
+            border: 2px solid #e1e8ed;
+            border-radius: 15px;
+            background: #f8fafc;
+        }
+
+        .section-title {
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: #2d3748;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+        }
+
+        .section-title::before {
+            content: '';
+            width: 4px;
+            height: 24px;
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            margin-right: 12px;
+            border-radius: 2px;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+            color: #4a5568;
+        }
+
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: all 0.3s ease;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: #4facfe;
+            box-shadow: 0 0 0 3px rgba(79, 172, 254, 0.1);
+        }
+
+        .form-group textarea {
+            resize: vertical;
+            min-height: 100px;
+        }
+
+        .file-upload {
+            position: relative;
+            display: inline-block;
+            width: 100%;
+        }
+
+        .file-upload input[type="file"] {
+            position: absolute;
+            opacity: 0;
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+        }
+
+        .file-upload-label {
+            display: block;
+            padding: 12px 16px;
+            border: 2px dashed #cbd5e0;
+            border-radius: 8px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: white;
+        }
+
+        .file-upload-label:hover {
+            border-color: #4facfe;
+            background: #f7fafc;
+        }
+
+        .file-upload-label.has-file {
+            border-color: #48bb78;
+            background: #f0fff4;
+            color: #2f855a;
+        }
+
+        .uri-type-selector {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .uri-type-btn {
+            padding: 8px 16px;
+            border: 2px solid #e2e8f0;
+            border-radius: 6px;
+            background: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 14px;
+        }
+
+        .uri-type-btn.active {
+            border-color: #4facfe;
+            background: #4facfe;
+            color: white;
+        }
+
+        .button {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .button-primary {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+        }
+
+        .button-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(79, 172, 254, 0.3);
+        }
+
+        .button-secondary {
+            background: #e2e8f0;
+            color: #4a5568;
+        }
+
+        .button-secondary:hover {
+            background: #cbd5e0;
+        }
+
+        .button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+
+        .actions {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin-top: 30px;
+        }
+
+        .result {
+            margin-top: 30px;
+            padding: 20px;
+            border-radius: 10px;
+            display: none;
+        }
+
+        .result.success {
+            background: #f0fff4;
+            border: 2px solid #48bb78;
+            color: #2f855a;
+        }
+
+        .result.error {
+            background: #fed7d7;
+            border: 2px solid #f56565;
+            color: #c53030;
+        }
+
+        .result.info {
+            background: #ebf8ff;
+            border: 2px solid #4299e1;
+            color: #2b6cb0;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #4facfe;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .connection-info {
+            background: #f0f9ff;
+            border: 1px solid #0ea5e9;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 15px 0;
+        }
+
+        .connection-info p {
+            margin: 0;
+            color: #0c4a6e;
+            font-size: 14px;
+        }
+
+        .connection-info span {
+            font-family: monospace;
+            background: #e0f2fe;
+            padding: 2px 6px;
+            border-radius: 4px;
+            color: #0369a1;
+        }
+
+        .result-details {
+            background: #f7fafc;
+            border-radius: 10px;
+            padding: 20px;
+            margin-top: 20px;
+        }
+
+        .result-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 0;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .result-item:last-child {
+            border-bottom: none;
+        }
+
+        .result-label {
+            font-weight: 600;
+            color: #374151;
+            min-width: 120px;
+        }
+
+        .result-value {
+            font-family: monospace;
+            background: #f3f4f6;
+            padding: 4px 8px;
+            border-radius: 4px;
+            color: #1f2937;
+            word-break: break-all;
+            flex: 1;
+            margin-left: 15px;
+            font-size: 12px;
+        }
+
+        .model-preview {
+            background: #fef3c7;
+            border: 1px solid #f59e0b;
+            border-radius: 6px;
+            padding: 10px;
+            margin-top: 10px;
+        }
+
+        .model-preview-text {
+            font-family: monospace;
+            font-size: 11px;
+            color: #92400e;
+            word-break: break-all;
+            line-height: 1.4;
+        }
+
+        .copy-btn {
+            background: #e5e7eb;
+            border: 1px solid #d1d5db;
+            border-radius: 4px;
+            padding: 4px 8px;
+            font-size: 12px;
+            cursor: pointer;
+            margin-left: 10px;
+            transition: all 0.2s;
+        }
+
+        .copy-btn:hover {
+            background: #d1d5db;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 500;
+            text-transform: uppercase;
+        }
+
+        .status-success {
+            background: #dcfce7;
+            color: #166534;
+            border: 1px solid #bbf7d0;
+        }
+
+        .status-error {
+            background: #fef2f2;
+            color: #dc2626;
+            border: 1px solid #fecaca;
+        }
+
+        .function-tabs {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-bottom: 0;
+        }
+
+        .tab-btn {
+            padding: 12px 24px;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            background: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 16px;
+            font-weight: 500;
+            color: #4a5568;
+        }
+
+        .tab-btn.active {
+            border-color: #4facfe;
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(79, 172, 254, 0.3);
+        }
+
+        .tab-btn:hover:not(.active) {
+            border-color: #4facfe;
+            background: #f7fafc;
+        }
+
+        .function-content {
+            display: none;
+        }
+
+        .function-content.active {
+            display: block;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                margin: 10px;
+                border-radius: 15px;
+            }
+
+            .header {
+                padding: 20px;
+            }
+
+            .header h1 {
+                font-size: 2rem;
+            }
+
+            .content {
+                padding: 20px;
+            }
+
+            .form-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .actions {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎤 声纹注册</h1>
+            <p>私有化引擎声纹注册服务</p>
+        </div>
+
+        <!-- 功能选择标签 -->
+        <div class="content">
+            <div class="section">
+                <div class="function-tabs">
+                    <button class="tab-btn active" onclick="switchFunction('offline')" id="offlineTab">
+                        📁 非实时声纹注册
+                    </button>
+                    <button class="tab-btn" onclick="switchFunction('realtime')" id="realtimeTab">
+                        🎙️ 实时声纹注册
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 非实时声纹注册内容 -->
+        <div class="function-content active" id="offlineContent">
+            <div class="content">
+                <!-- 服务器连接配置 -->
+                <div class="section">
+                <h2 class="section-title">服务器连接配置</h2>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="serverIp">服务器IP地址 *</label>
+                        <input type="text" id="serverIp" placeholder="例如: 127.0.0.1" value="127.0.0.1" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="serverPort">服务器端口 *</label>
+                        <input type="text" id="serverPort" placeholder="例如: 9952" value="9952" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="serverUri">服务URI路径 *</label>
+                        <input type="text" id="serverUri" placeholder="例如: /turing/mspp/v1/specify/enroll" value="/turing/mspp/v1/specify/enroll" required>
+                    </div>
+                </div>
+                <div class="connection-info">
+                    <p><strong>完整连接地址:</strong> <span id="fullUrl">http://localhost:9952/turing/mspp/v1/specify/enroll</span></p>
+                </div>
+                <div class="actions">
+                    <button class="button button-secondary" onclick="testConnection()">测试连接</button>
+                </div>
+            </div>
+
+            <!-- 声纹注册参数 -->
+            <div class="section">
+                <h2 class="section-title">声纹注册参数</h2>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="businessId">业务ID</label>
+                        <input type="text" id="businessId" placeholder="例如: speaker_001" value="speaker_001">
+                    </div>
+                    <div class="form-group">
+                        <label for="audioId">音频ID</label>
+                        <input type="text" id="audioId" placeholder="例如: audio_001" value="audio_001">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 音频参数配置 -->
+            <div class="section">
+                <h2 class="section-title">音频参数配置</h2>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="sampleRate">采样率 (Hz)</label>
+                        <select id="sampleRate">
+                            <option value="8000">8000</option>
+                            <option value="16000" selected>16000</option>
+                            <option value="22050">22050</option>
+                            <option value="44100">44100</option>
+                            <option value="48000">48000</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="bitDepth">位深度 (bits)</label>
+                        <select id="bitDepth">
+                            <option value="8">8</option>
+                            <option value="16" selected>16</option>
+                            <option value="24">24</option>
+                            <option value="32">32</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="channels">声道数</label>
+                        <select id="channels">
+                            <option value="1" selected>单声道</option>
+                            <option value="2">立体声</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="encoding">编码格式</label>
+                        <select id="encoding">
+                            <option value="1" selected>PCM</option>
+                            <option value="2">ALAW</option>
+                            <option value="3">ULAW</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="offset">偏移量 (ms)</label>
+                        <input type="number" id="offset" value="0" min="0">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 音频源配置 -->
+            <div class="section">
+                <h2 class="section-title">音频源配置</h2>
+                <div class="uri-type-selector">
+                    <button class="uri-type-btn active" onclick="switchUriType('file')">文件上传</button>
+                    <button class="uri-type-btn" onclick="switchUriType('http')">HTTP地址</button>
+                </div>
+                
+                <div id="fileUploadSection">
+                    <div class="form-group">
+                        <label>选择音频文件</label>
+                        <div class="file-upload">
+                            <input type="file" id="audioFile" accept=".wav,.mp3,.flac,.m4a,.aac" onchange="handleFileSelect(this)">
+                            <label for="audioFile" class="file-upload-label" id="fileUploadLabel">
+                                📁 点击选择音频文件或拖拽文件到此处
+                            </label>
+                        </div>
+                    </div>
+                </div>
+                
+                <div id="httpUriSection" style="display: none;">
+                    <div class="form-group">
+                        <label for="audioUri">音频HTTP地址</label>
+                        <input type="text" id="audioUri" placeholder="例如: http://example.com/audio.wav">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 分段信息 (可选) -->
+            <div class="section">
+                <h2 class="section-title">分段信息 (可选)</h2>
+                <div class="form-group">
+                    <label for="segsData">分段JSON数据</label>
+                    <textarea id="segsData" placeholder='例如: [{"begin": 0, "end": 5000}]'></textarea>
+                    <small style="color: #718096; margin-top: 5px; display: block;">格式: [{"begin": 开始时间(ms), "end": 结束时间(ms)}]</small>
+                </div>
+            </div>
+
+            <!-- 操作按钮 -->
+            <div class="actions">
+                <button class="button button-primary" onclick="enrollSpeaker()" id="enrollBtn">
+                    🎯 开始声纹注册
+                </button>
+                <button class="button button-secondary" onclick="clearForm()">
+                    🗑️ 清空表单
+                </button>
+            </div>
+
+            <!-- 加载状态 -->
+            <div class="loading" id="loading">
+                <div class="spinner"></div>
+                <p>正在进行声纹注册，请稍候...</p>
+            </div>
+
+            <!-- 结果显示 -->
+            <div class="result" id="result"></div>
+            </div>
+        </div>
+
+        <!-- 实时声纹注册内容 -->
+        <div class="function-content" id="realtimeContent">
+            <div class="content">
+                <!-- 服务器连接配置 -->
+                <div class="section">
+                    <h2 class="section-title">服务器连接配置</h2>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="realtimeServerIp">服务器IP地址 *</label>
+                            <input type="text" id="realtimeServerIp" placeholder="例如: 127.0.0.1" value="127.0.0.1" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="realtimeServerPort">服务器端口 *</label>
+                            <input type="text" id="realtimeServerPort" placeholder="例如: 5567" value="5567" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="realtimeServerUri">服务URI路径 *</label>
+                            <input type="text" id="realtimeServerUri" placeholder="例如: /tuling/vid/v3/doText" value="/tuling/vid/v3/doText" required>
+                        </div>
+                    </div>
+                    <div class="connection-info">
+                        <p><strong>完整连接地址:</strong> <span id="realtimeFullUrl">http://127.0.0.1:5567/tuling/vid/v3/doText</span></p>
+                    </div>
+                    <div class="actions">
+                        <button class="button button-secondary" onclick="testRealtimeConnection()">测试连接</button>
+                    </div>
+                </div>
+
+                <!-- 实时声纹注册参数 -->
+                <div class="section">
+                    <h2 class="section-title">实时声纹注册参数</h2>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="realtimeAppId">应用ID</label>
+                            <input type="text" id="realtimeAppId" placeholder="例如: your_app_id" value="">
+                        </div>
+                        <div class="form-group">
+                            <label for="realtimeBizId">业务ID *</label>
+                            <input type="text" id="realtimeBizId" placeholder="例如: bizId11224455" value="bizId11224455" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="realtimeSpeakerName">说话人姓名 *</label>
+                            <input type="text" id="realtimeSpeakerName" placeholder="例如: 王六" value="王六" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="realtimeActionName">动作名称</label>
+                            <input type="text" id="realtimeActionName" placeholder="例如: grpc-ast" value="grpc-ast">
+                        </div>
+                        <div class="form-group">
+                            <label for="realtimeType">类型</label>
+                            <input type="text" id="realtimeType" placeholder="例如: PK_RES" value="PK_RES">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 音频文件上传 -->
+                <div class="section">
+                    <h2 class="section-title">音频文件上传</h2>
+                    <div class="form-group">
+                        <label>选择音频文件 *</label>
+                        <div class="file-upload">
+                            <input type="file" id="realtimeAudioFile" accept=".wav,.mp3,.flac,.m4a,.aac" onchange="handleRealtimeFileSelect(this)">
+                            <label for="realtimeAudioFile" class="file-upload-label" id="realtimeFileUploadLabel">
+                                📁 点击选择音频文件或拖拽文件到此处
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 操作按钮 -->
+                <div class="actions">
+                    <button class="button button-primary" onclick="enrollRealtimeSpeaker()" id="realtimeEnrollBtn">
+                        🎯 开始实时声纹注册
+                    </button>
+                    <button class="button button-secondary" onclick="clearRealtimeForm()">
+                        🗑️ 清空表单
+                    </button>
+                </div>
+
+                <!-- 加载状态 -->
+                <div class="loading" id="realtimeLoading">
+                    <div class="spinner"></div>
+                    <p>正在进行实时声纹注册，请稍候...</p>
+                </div>
+
+                <!-- 结果显示 -->
+                <div class="result" id="realtimeResult"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        class SpeakerEnrollment {
+            constructor() {
+                this.uriType = 'file';
+                this.initializeEvents();
+            }
+
+            initializeEvents() {
+                // 文件拖拽事件
+                const fileUploadLabel = document.getElementById('fileUploadLabel');
+                
+                fileUploadLabel.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    fileUploadLabel.style.borderColor = '#4facfe';
+                    fileUploadLabel.style.background = '#f7fafc';
+                });
+
+                fileUploadLabel.addEventListener('dragleave', (e) => {
+                    e.preventDefault();
+                    fileUploadLabel.style.borderColor = '#cbd5e0';
+                    fileUploadLabel.style.background = 'white';
+                });
+
+                fileUploadLabel.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    fileUploadLabel.style.borderColor = '#cbd5e0';
+                    fileUploadLabel.style.background = 'white';
+                    
+                    const files = e.dataTransfer.files;
+                    if (files.length > 0) {
+                        document.getElementById('audioFile').files = files;
+                        this.handleFileSelect(document.getElementById('audioFile'));
+                    }
+                });
+            }
+
+            handleFileSelect(input) {
+                const label = document.getElementById('fileUploadLabel');
+                if (input.files && input.files[0]) {
+                    const file = input.files[0];
+                    label.textContent = `✅ 已选择: ${file.name} (${(file.size / 1024 / 1024).toFixed(2)} MB)`;
+                    label.classList.add('has-file');
+                } else {
+                    label.textContent = '📁 点击选择音频文件或拖拽文件到此处';
+                    label.classList.remove('has-file');
+                }
+            }
+
+            switchUriType(type) {
+                this.uriType = type;
+                
+                // 更新按钮状态
+                document.querySelectorAll('.uri-type-btn').forEach(btn => {
+                    btn.classList.remove('active');
+                });
+                event.target.classList.add('active');
+                
+                // 切换显示区域
+                if (type === 'file') {
+                    document.getElementById('fileUploadSection').style.display = 'block';
+                    document.getElementById('httpUriSection').style.display = 'none';
+                } else {
+                    document.getElementById('fileUploadSection').style.display = 'none';
+                    document.getElementById('httpUriSection').style.display = 'block';
+                }
+            }
+
+            async testConnection() {
+                const serverConfig = this.getServerConfig();
+                
+                this.showLoading('正在测试连接...');
+                
+                try {
+                    const response = await fetch('/kfpt/api/speaker-enrollment/test-connection', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({ server_config: serverConfig })
+                    });
+                    
+                    const result = await response.json();
+                    
+                    if (result.success) {
+                        this.showResult('success', `连接测试成功！\n目标URL: ${result.url}`);
+                    } else {
+                        this.showResult('error', `连接测试失败: ${result.message}`);
+                    }
+                } catch (error) {
+                    this.showResult('error', `连接测试失败: ${error.message}`);
+                } finally {
+                    this.hideLoading();
+                }
+            }
+
+            async enrollSpeaker() {
+                // 验证表单
+                if (!this.validateForm()) {
+                    return;
+                }
+
+                const formData = new FormData();
+                const serverConfig = this.getServerConfig();
+                const enrollParams = this.getEnrollParams();
+
+                // 添加服务器配置
+                formData.append('server_ip', serverConfig.ip);
+                formData.append('server_port', serverConfig.port);
+                formData.append('server_uri', serverConfig.uri);
+                formData.append('server_url', serverConfig.url);
+
+                // 添加注册参数
+                Object.keys(enrollParams).forEach(key => {
+                    if (key !== 'segs') {
+                        formData.append(key, enrollParams[key]);
+                    }
+                });
+
+                // 处理音频源
+                if (this.uriType === 'file') {
+                    const audioFile = document.getElementById('audioFile').files[0];
+                    if (audioFile) {
+                        formData.append('audio_file', audioFile);
+                    }
+                } else {
+                    const audioUri = document.getElementById('audioUri').value.trim();
+                    if (audioUri) {
+                        formData.append('audio_uri', audioUri);
+                    }
+                }
+
+                // 处理分段信息
+                const segsData = document.getElementById('segsData').value.trim();
+                if (segsData) {
+                    formData.append('segs', segsData);
+                }
+
+                this.showLoading('正在进行声纹注册，请稍候...');
+                document.getElementById('enrollBtn').disabled = true;
+
+                try {
+                    const response = await fetch('/kfpt/api/speaker-enrollment/enroll', {
+                        method: 'POST',
+                        body: formData
+                    });
+
+                    const result = await response.json();
+
+                    if (result.success) {
+                        this.showEnrollmentResult(result);
+                    } else {
+                        this.showResult('error', `声纹注册失败: ${result.message}`);
+                    }
+                } catch (error) {
+                    this.showResult('error', `请求失败: ${error.message}`);
+                } finally {
+                    this.hideLoading();
+                    document.getElementById('enrollBtn').disabled = false;
+                }
+            }
+
+            getServerConfig() {
+                const ip = document.getElementById('serverIp').value.trim() || 'localhost';
+                const port = document.getElementById('serverPort').value.trim() || '8080';
+                const uri = document.getElementById('serverUri').value.trim() || '/turing/mspp/v1/specify/enroll';
+                
+                return {
+                    ip: ip,
+                    port: port,
+                    uri: uri,
+                    url: `http://${ip}:${port}${uri}`
+                };
+            }
+
+            getEnrollParams() {
+                return {
+                    business_id: document.getElementById('businessId').value.trim() || 'speaker_001',
+                    audio_id: document.getElementById('audioId').value.trim() || 'audio_001',
+                    rate: parseInt(document.getElementById('sampleRate').value),
+                    bits: parseInt(document.getElementById('bitDepth').value),
+                    chnl: parseInt(document.getElementById('channels').value),
+                    encoding: parseInt(document.getElementById('encoding').value),
+                    offset: parseInt(document.getElementById('offset').value) || 0
+                };
+            }
+
+            validateForm() {
+                // 验证音频源
+                if (this.uriType === 'file') {
+                    const audioFile = document.getElementById('audioFile').files[0];
+                    if (!audioFile) {
+                        this.showResult('error', '请选择音频文件');
+                        return false;
+                    }
+                } else {
+                    const audioUri = document.getElementById('audioUri').value.trim();
+                    if (!audioUri) {
+                        this.showResult('error', '请输入音频HTTP地址');
+                        return false;
+                    }
+                }
+
+                // 验证分段信息格式
+                const segsData = document.getElementById('segsData').value.trim();
+                if (segsData) {
+                    try {
+                        JSON.parse(segsData);
+                    } catch (e) {
+                        this.showResult('error', '分段信息JSON格式错误');
+                        return false;
+                    }
+                }
+
+                return true;
+            }
+
+            showEnrollmentResult(result) {
+                const resultDiv = document.getElementById('result');
+                resultDiv.className = 'result success';
+                
+                let html = `
+                    <div style="display: flex; align-items: center; margin-bottom: 20px;">
+                        <span class="status-badge status-success">注册成功</span>
+                        <h3 style="margin: 0 0 0 15px; color: #059669;">🎉 声纹注册完成</h3>
+                    </div>
+                `;
+                
+                if (result.data) {
+                    html += `
+                        <div class="result-details">
+                            <h4 style="margin-bottom: 15px; color: #374151;">📊 注册结果详情</h4>
+                            
+                            <div class="result-item">
+                                <span class="result-label">注册状态:</span>
+                                <span class="result-value" style="background: #dcfce7; color: #166534;">✅ 成功</span>
+                            </div>
+                            
+                            <div class="result-item">
+                                <span class="result-label">模型维度:</span>
+                                <span class="result-value">${result.data.model_dim || 'N/A'}</span>
+                            </div>
+                            
+                            <div class="result-item">
+                                <span class="result-label">模型数据长度:</span>
+                                <span class="result-value">${result.data.model_buffer ? result.data.model_buffer.length : 'N/A'} 字符</span>
+                            </div>
+                            
+                            <div class="result-item">
+                                <span class="result-label">注册时间:</span>
+                                <span class="result-value">${new Date().toLocaleString('zh-CN')}</span>
+                            </div>
+                    `;
+                    
+                    if (result.data.model_buffer) {
+                        const preview = result.data.model_buffer.length > 200 
+                            ? result.data.model_buffer.substring(0, 200) + '...' 
+                            : result.data.model_buffer;
+                        
+                        html += `
+                            <div class="result-item" style="flex-direction: column; align-items: flex-start;">
+                                <div style="display: flex; align-items: center; width: 100%; margin-bottom: 10px;">
+                                    <span class="result-label">声纹模型数据:</span>
+                                    <button class="copy-btn" onclick="copyToClipboard('${result.data.model_buffer.replace(/'/g, "\\'")}')">📋 复制完整数据</button>
+                                </div>
+                                <div class="model-preview">
+                                    <div class="model-preview-text">${preview}</div>
+                                </div>
+                            </div>
+                        `;
+                    }
+                    
+                    html += '</div>';
+                }
+                
+                resultDiv.innerHTML = html;
+                resultDiv.style.display = 'block';
+                this.hideLoading();
+            }
+
+            showLoading(message) {
+                document.getElementById('loading').style.display = 'block';
+                document.getElementById('loading').querySelector('p').textContent = message;
+                document.getElementById('result').style.display = 'none';
+            }
+
+            hideLoading() {
+                document.getElementById('loading').style.display = 'none';
+            }
+
+            showResult(type, message) {
+                const resultDiv = document.getElementById('result');
+                resultDiv.className = `result ${type}`;
+                resultDiv.innerHTML = message.replace(/\n/g, '<br>');
+                resultDiv.style.display = 'block';
+                this.hideLoading();
+            }
+
+            // 实时声纹注册相关方法
+            showRealtimeLoading(message = '正在进行实时声纹注册，请稍候...') {
+                const loadingDiv = document.getElementById('realtimeLoading');
+                loadingDiv.querySelector('p').textContent = message;
+                loadingDiv.style.display = 'block';
+                document.getElementById('realtimeEnrollBtn').disabled = true;
+            }
+
+            hideRealtimeLoading() {
+                document.getElementById('realtimeLoading').style.display = 'none';
+                document.getElementById('realtimeEnrollBtn').disabled = false;
+            }
+
+            showRealtimeResult(type, message) {
+                const resultDiv = document.getElementById('realtimeResult');
+                resultDiv.className = `result ${type}`;
+                resultDiv.innerHTML = message.replace(/\n/g, '<br>');
+                resultDiv.style.display = 'block';
+                this.hideRealtimeLoading();
+            }
+
+            async testRealtimeConnection() {
+                const serverConfig = this.getRealtimeServerConfig();
+                
+                this.showRealtimeLoading('正在测试连接...');
+                
+                try {
+                    const response = await fetch('/kfpt/api/speaker-enrollment/test-realtime-connection', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({ server_config: serverConfig })
+                    });
+                    
+                    const result = await response.json();
+                    
+                    if (result.success) {
+                        this.showRealtimeResult('success', `✅ ${result.message}`);
+                    } else {
+                        this.showRealtimeResult('error', `❌ ${result.message}`);
+                    }
+                } catch (error) {
+                    this.showRealtimeResult('error', `❌ 连接测试失败: ${error.message}`);
+                }
+            }
+
+            getRealtimeServerConfig() {
+                const ip = document.getElementById('realtimeServerIp').value.trim();
+                const port = document.getElementById('realtimeServerPort').value.trim();
+                const uri = document.getElementById('realtimeServerUri').value.trim();
+                
+                // 更新显示的完整URL
+                const fullUrl = `http://${ip}:${port}${uri}`;
+                document.getElementById('realtimeFullUrl').textContent = fullUrl;
+                
+                return { ip, port, uri, url: fullUrl };
+            }
+
+            async enrollRealtimeSpeaker() {
+                // 验证必填字段
+                const bizId = document.getElementById('realtimeBizId').value.trim();
+                const speakerName = document.getElementById('realtimeSpeakerName').value.trim();
+                const audioFile = document.getElementById('realtimeAudioFile').files[0];
+                
+                if (!bizId) {
+                    this.showRealtimeResult('error', '❌ 请填写业务ID');
+                    return;
+                }
+                
+                if (!speakerName) {
+                    this.showRealtimeResult('error', '❌ 请填写说话人姓名');
+                    return;
+                }
+                
+                if (!audioFile) {
+                    this.showRealtimeResult('error', '❌ 请选择音频文件');
+                    return;
+                }
+                
+                this.showRealtimeLoading();
+                
+                try {
+                    const serverConfig = this.getRealtimeServerConfig();
+                    
+                    // 构建FormData
+                    const formData = new FormData();
+                    formData.append('file', audioFile);
+                    
+                    const param = {
+                        actionName: document.getElementById('realtimeActionName').value.trim() || 'grpc-ast',
+                        appId: document.getElementById('realtimeAppId').value.trim() || '',
+                        bizId: bizId,
+                        content: [],
+                        metaMap: {
+                            name: speakerName
+                        },
+                        type: document.getElementById('realtimeType').value.trim() || 'PK_RES'
+                    };
+                    
+                    formData.append('param', JSON.stringify(param));
+                    
+                    // 添加服务器配置
+                    formData.append('server_ip', serverConfig.ip);
+                    formData.append('server_port', serverConfig.port);
+                    formData.append('server_uri', serverConfig.uri);
+                    
+                    const response = await fetch('/kfpt/api/speaker-enrollment/enroll-realtime', {
+                        method: 'POST',
+                        body: formData
+                    });
+                    
+                    const result = await response.json();
+                    
+                    if (result.success) {
+                        let message = `✅ 实时声纹注册成功!\n\n`;
+                        if (result.data) {
+                            message += `<div class="result-details">`;
+                            if (result.data.response) {
+                                message += `<div class="result-item">`;
+                                message += `<span class="result-label">服务器响应:</span>`;
+                                message += `<span class="result-value">${JSON.stringify(result.data.response, null, 2)}</span>`;
+                                message += `</div>`;
+                            }
+                            message += `</div>`;
+                        }
+                        this.showRealtimeResult('success', message);
+                    } else {
+                        this.showRealtimeResult('error', `❌ ${result.message}`);
+                    }
+                } catch (error) {
+                    this.showRealtimeResult('error', `❌ 请求失败: ${error.message}`);
+                }
+            }
+
+            clearRealtimeForm() {
+                // 清空表单字段
+                document.getElementById('realtimeAppId').value = '';
+                document.getElementById('realtimeBizId').value = 'bizId11224455';
+                document.getElementById('realtimeSpeakerName').value = '王六';
+                document.getElementById('realtimeActionName').value = 'grpc-ast';
+                document.getElementById('realtimeType').value = 'PK_RES';
+                
+                // 重置文件上传
+                document.getElementById('realtimeAudioFile').value = '';
+                const label = document.getElementById('realtimeFileUploadLabel');
+                label.textContent = '📁 点击选择音频文件或拖拽文件到此处';
+                label.classList.remove('has-file');
+                
+                // 隐藏结果
+                document.getElementById('realtimeResult').style.display = 'none';
+            }
+
+            updateFullUrl() {
+                const ip = document.getElementById('serverIp').value.trim() || 'localhost';
+                const port = document.getElementById('serverPort').value.trim() || '33721';
+                const uri = document.getElementById('serverUri').value.trim() || '/turing/mspp/v1/specify/enroll';
+                
+                const fullUrl = `http://${ip}:${port}${uri}`;
+                document.getElementById('fullUrl').textContent = fullUrl;
+            }
+
+            clearForm() {
+                // 重置表单
+                document.getElementById('businessId').value = 'speaker_001';
+                document.getElementById('audioId').value = 'audio_001';
+                document.getElementById('sampleRate').value = '16000';
+                document.getElementById('bitDepth').value = '16';
+                document.getElementById('channels').value = '1';
+                document.getElementById('encoding').value = '1';
+                document.getElementById('offset').value = '0';
+                document.getElementById('audioFile').value = '';
+                document.getElementById('audioUri').value = '';
+                document.getElementById('segsData').value = '';
+                
+                // 重置文件上传标签
+                const label = document.getElementById('fileUploadLabel');
+                label.textContent = '📁 点击选择音频文件或拖拽文件到此处';
+                label.classList.remove('has-file');
+                
+                // 隐藏结果
+                document.getElementById('result').style.display = 'none';
+                this.hideLoading();
+            }
+        }
+
+        // 全局函数
+        const speakerEnrollment = new SpeakerEnrollment();
+        
+        function handleFileSelect(input) {
+            speakerEnrollment.handleFileSelect(input);
+        }
+        
+        function switchUriType(type) {
+            speakerEnrollment.switchUriType(type);
+        }
+        
+        function testConnection() {
+            speakerEnrollment.testConnection();
+        }
+        
+        function enrollSpeaker() {
+            speakerEnrollment.enrollSpeaker();
+        }
+        
+        function clearForm() {
+            speakerEnrollment.clearForm();
+        }
+
+        // 标签页切换函数
+        function switchFunction(type) {
+            // 更新标签按钮状态
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            
+            if (type === 'offline') {
+                document.getElementById('offlineTab').classList.add('active');
+                document.getElementById('offlineContent').classList.add('active');
+                document.getElementById('realtimeContent').classList.remove('active');
+            } else if (type === 'realtime') {
+                document.getElementById('realtimeTab').classList.add('active');
+                document.getElementById('realtimeContent').classList.add('active');
+                document.getElementById('offlineContent').classList.remove('active');
+            }
+        }
+
+        // 实时声纹注册相关函数
+        function handleRealtimeFileSelect(input) {
+            const label = document.getElementById('realtimeFileUploadLabel');
+            if (input.files && input.files[0]) {
+                const file = input.files[0];
+                label.textContent = `✅ 已选择: ${file.name} (${(file.size / 1024 / 1024).toFixed(2)} MB)`;
+                label.classList.add('has-file');
+            } else {
+                label.textContent = '📁 点击选择音频文件或拖拽文件到此处';
+                label.classList.remove('has-file');
+            }
+        }
+
+        function testRealtimeConnection() {
+            speakerEnrollment.testRealtimeConnection();
+        }
+
+        function enrollRealtimeSpeaker() {
+            speakerEnrollment.enrollRealtimeSpeaker();
+        }
+
+        function clearRealtimeForm() {
+            speakerEnrollment.clearRealtimeForm();
+        }
+
+        // 页面加载完成后的初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            // 为实时声纹注册的服务器配置字段添加事件监听器
+            ['realtimeServerIp', 'realtimeServerPort', 'realtimeServerUri'].forEach(id => {
+                document.getElementById(id).addEventListener('input', function() {
+                    speakerEnrollment.getRealtimeServerConfig();
+                });
+            });
+
+            // 为实时声纹注册的文件上传添加拖拽事件
+            const realtimeFileUploadLabel = document.getElementById('realtimeFileUploadLabel');
+            
+            realtimeFileUploadLabel.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                realtimeFileUploadLabel.style.borderColor = '#4facfe';
+                realtimeFileUploadLabel.style.background = '#f7fafc';
+            });
+
+            realtimeFileUploadLabel.addEventListener('dragleave', (e) => {
+                e.preventDefault();
+                realtimeFileUploadLabel.style.borderColor = '#cbd5e0';
+                realtimeFileUploadLabel.style.background = 'white';
+            });
+
+            realtimeFileUploadLabel.addEventListener('drop', (e) => {
+                e.preventDefault();
+                realtimeFileUploadLabel.style.borderColor = '#cbd5e0';
+                realtimeFileUploadLabel.style.background = 'white';
+                
+                const files = e.dataTransfer.files;
+                if (files.length > 0) {
+                    document.getElementById('realtimeAudioFile').files = files;
+                    handleRealtimeFileSelect(document.getElementById('realtimeAudioFile'));
+                }
+            });
+        });
+        
+        function copyToClipboard(text) {
+            navigator.clipboard.writeText(text).then(() => {
+                // 临时显示复制成功提示
+                const btn = event.target;
+                const originalText = btn.textContent;
+                btn.textContent = '✅ 已复制';
+                btn.style.background = '#dcfce7';
+                btn.style.color = '#166534';
+                
+                setTimeout(() => {
+                    btn.textContent = originalText;
+                    btn.style.background = '#e5e7eb';
+                    btn.style.color = '#374151';
+                }, 2000);
+            }).catch(err => {
+                console.error('复制失败:', err);
+                alert('复制失败，请手动复制');
+            });
+        }
+        
+        // 监听连接参数变化，实时更新完整URL
+        document.addEventListener('DOMContentLoaded', function() {
+            const updateUrl = () => speakerEnrollment.updateFullUrl();
+            
+            // 页面加载时立即更新一次URL显示
+            updateUrl();
+            
+            document.getElementById('serverIp').addEventListener('input', updateUrl);
+            document.getElementById('serverPort').addEventListener('input', updateUrl);
+            document.getElementById('serverUri').addEventListener('input', updateUrl);
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,1158 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>语音服务平台</title>
+    <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='favicon.ico') }}">
+    <link href="{{ url_for('static', filename='css/bootstrap.min.css') }}" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/font-awesome.min.css') }}">
+    <style>
+        /* 统一颜色主题 */
+        :root {
+            --primary-color: #4f46e5;
+            --primary-light: #6366f1;
+            --primary-dark: #3730a3;
+            --secondary-color: #06b6d4;
+            --secondary-light: #0891b2;
+            --accent-color: #10b981;
+            --accent-light: #34d399;
+            --warning-color: #f59e0b;
+            --danger-color: #ef4444;
+            --success-color: #10b981;
+            --info-color: #3b82f6;
+            --light-bg: #f8fafc;
+            --card-bg: #ffffff;
+            --border-color: #e2e8f0;
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --text-muted: #94a3b8;
+        }
+
+        html {
+            min-height: 100%;
+        }
+
+        body {
+            background: linear-gradient(135deg, var(--primary-color) 0%, var(--secondary-color) 100%);
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 6px 10px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 8px;
+            flex-shrink: 0;
+        }
+        .header h1 {
+            font-size: 1.3rem;
+            font-weight: 600;
+            margin-bottom: 3px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+            background: linear-gradient(45deg, #ffffff, #e2e8f0);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .header p {
+            font-size: 0.9rem;
+            opacity: 0.95;
+            margin-bottom: 0;
+            color: #f1f5f9;
+        }
+        .main-content {
+            display: flex;
+            flex-direction: column;
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow: visible;
+        }
+
+        /* 主页签容器 */
+        .nav-tabs-main {
+            margin-bottom: 0;
+            border-bottom: none;
+        }
+        .nav-tabs {
+            margin-bottom: 6px;
+        }
+        .tab-content {
+            padding: 6px 0;
+            overflow: visible;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .tab-pane {
+            overflow: visible;
+        }
+
+        #mainTabContent > .tab-pane,
+        #onlineTabContent > .tab-pane,
+        #privateTabContent > .tab-pane {
+            transition: none;
+        }
+
+        #mainTabContent > .tab-pane.fade,
+        #onlineTabContent > .tab-pane.fade,
+        #privateTabContent > .tab-pane.fade {
+            opacity: 1;
+        }
+
+        .tab-content iframe {
+            width: 100%;
+            border: none;
+            min-height: 360px;
+            overflow: hidden;
+            display: block;
+        }
+        .footer {
+            text-align: center;
+            color: white;
+            margin-top: 6px;
+            padding: 2px 0;
+            opacity: 0.9;
+            flex-shrink: 0;
+        }
+        .footer p {
+            margin: 0;
+            font-size: 0.8rem;
+            color: #f1f5f9;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.2);
+        }
+
+        .nav-tabs .nav-link {
+            border-radius: 8px 8px 0 0;
+            margin-right: 5px;
+            font-weight: 500;
+            transition: all 0.3s ease;
+        }
+        .nav-tabs .nav-link:hover {
+            background-color: #f8f9fa;
+            border-color: #dee2e6;
+        }
+        .nav-tabs .nav-link.active {
+            background-color: #007bff;
+            border-color: #007bff;
+            color: white;
+        }
+        .nav-tabs .nav-link i {
+            margin-right: 8px;
+        }
+
+        /* 主页签优化 */
+        #mainTab {
+            border-bottom: none;
+            margin-bottom: -1px;
+            padding: 0 12px;
+            background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
+            border-radius: 8px 8px 0 0;
+            min-height: 36px;
+        }
+        #mainTab .nav-link {
+            font-size: 0.88rem;
+            font-weight: 500;
+            padding: 8px 18px;
+            border-radius: 8px 8px 0 0;
+            margin-right: 4px;
+            margin-bottom: 0;
+            background: #f8f9fa;
+            border: 1px solid #e9ecef;
+            border-bottom: none;
+            color: #6c757d;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            z-index: 1;
+            opacity: 0.7;
+        }
+        #mainTab .nav-link:hover {
+            background: #e9ecef;
+            transform: translateY(-1px);
+            box-shadow: 0 3px 8px rgba(0,0,0,0.08);
+            color: var(--text-primary);
+            border-color: #dee2e6;
+            opacity: 1;
+        }
+        #mainTab .nav-link.active {
+            background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%);
+            border-color: var(--primary-color);
+            color: white;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(79, 70, 229, 0.35), 0 4px 12px rgba(0,0,0,0.12);
+            z-index: 2;
+            opacity: 1;
+            font-weight: 650;
+        }
+        #mainTab .nav-link.active::after {
+            content: '';
+            position: absolute;
+            bottom: -2px;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, var(--primary-color) 0%, var(--primary-light) 100%);
+            border-radius: 0 0 2px 2px;
+        }
+
+        /* 页签内容区域 */
+        .tab-content {
+            background-color: var(--card-bg);
+            border-radius: 0 0 8px 8px;
+            box-shadow: 0 3px 14px rgba(0,0,0,0.07);
+            padding: 12px;
+            margin-bottom: 6px;
+            overflow: visible;
+            border: 1px solid var(--border-color);
+            border-top: none;
+            margin-top: 0;
+        }
+
+        /* 子页签样式 */
+        .nav-tabs-sub {
+            margin-top: 0;
+            margin-bottom: 8px;
+            border-bottom: 1px solid #e9ecef;
+            background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+            padding: 5px 8px 0;
+            border-radius: 6px 6px 0 0;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.05);
+            gap: 3px;
+        }
+        .nav-tabs-sub .nav-link {
+            border-radius: 6px 6px 0 0;
+            margin-right: 3px;
+            font-weight: 400;
+            font-size: 0.76rem;
+            padding: 7px 11px;
+            background: #f8f9fa;
+            border: 1px solid #e9ecef;
+            border-bottom: none;
+            color: #6c757d;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            opacity: 0.8;
+        }
+        .nav-tabs-sub .nav-link:hover {
+            background: #e9ecef;
+            color: var(--text-primary);
+            transform: translateY(-1px);
+            border-color: #dee2e6;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+            opacity: 1;
+        }
+        .nav-tabs-sub .nav-link.active {
+            background: linear-gradient(135deg, var(--accent-color) 0%, var(--accent-light) 100%);
+            border-color: var(--accent-color);
+            color: white;
+            transform: translateY(-1px);
+            box-shadow: 0 5px 14px rgba(16, 185, 129, 0.3), 0 2px 8px rgba(0,0,0,0.14);
+            z-index: 1;
+            opacity: 1;
+            font-weight: 600;
+        }
+        .nav-tabs-sub .nav-link.active::after {
+            content: '';
+            position: absolute;
+            bottom: -1px;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, var(--accent-color) 0%, var(--accent-light) 100%);
+        }
+        .nav-tabs-sub .nav-link i {
+            margin-right: 6px;
+            font-size: 0.8rem;
+        }
+
+        /* API配置卡片优化 */
+        .card {
+            border: 1px solid var(--border-color);
+            box-shadow: 0 3px 12px rgba(0,0,0,0.07);
+            border-radius: 8px;
+            background-color: var(--card-bg);
+        }
+        .card-header {
+            border-radius: 8px 8px 0 0 !important;
+            background: linear-gradient(135deg, var(--light-bg) 0%, #f1f5f9 100%);
+            border-bottom: 1px solid var(--border-color);
+        }
+        .form-control-sm {
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            transition: all 0.3s ease;
+            background-color: var(--card-bg);
+        }
+        .form-control-sm:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 0.2rem rgba(79, 70, 229, 0.15);
+            background-color: var(--card-bg);
+        }
+
+        .global-config-card {
+            margin-bottom: 8px !important;
+            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+        }
+        .global-config-card .card-header {
+            padding: 4px 14px !important;
+        }
+        .global-config-card .card-header h6 {
+            font-size: 0.78rem !important;
+            line-height: 1.15;
+        }
+        .global-config-card .card-body {
+            padding: 8px 14px 7px !important;
+        }
+        .global-config-card .row {
+            --bs-gutter-x: 0.6rem;
+            --bs-gutter-y: 0.35rem;
+        }
+        .global-config-card .form-label {
+            font-size: 0.72rem !important;
+            margin-bottom: 1px !important;
+            color: var(--text-primary);
+        }
+        .global-config-card .form-control-sm,
+        .global-config-card .form-select-sm {
+            height: 25px !important;
+            min-height: 25px;
+            border-radius: 6px;
+            font-size: 0.72rem !important;
+            padding-top: 2px;
+            padding-bottom: 2px;
+        }
+        .global-config-card .btn-sm {
+            height: 25px !important;
+            line-height: 1 !important;
+            border-radius: 6px;
+            font-size: 0.72rem !important;
+            padding: 3px 9px;
+        }
+        .global-config-card .form-text {
+            font-size: 0.65rem !important;
+            line-height: 1.2;
+            margin-top: 3px !important;
+        }
+        .global-config-card .profile-actions {
+            margin-top: 5px !important;
+            gap: 6px !important;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+
+
+        <div class="main-content">
+        <!-- 主页签 -->
+        <ul class="nav nav-tabs nav-tabs-main" id="mainTab" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" id="online-tab" data-bs-toggle="tab" data-bs-target="#online-services" type="button" role="tab" aria-controls="online-services" aria-selected="true">
+                    <i class="fas fa-cloud"></i> 在线能力
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="private-tab" data-bs-toggle="tab" data-bs-target="#private-services" type="button" role="tab" aria-controls="private-services" aria-selected="false">
+                    <i class="fas fa-server"></i> 私有化引擎能力
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="compare-tab" data-bs-toggle="tab" data-bs-target="#compare-services" type="button" role="tab" aria-controls="compare-services" aria-selected="false">
+                    <i class="fas fa-balance-scale"></i> 识别对比
+                </button>
+            </li>
+        </ul>
+
+        <div class="tab-content" id="mainTabContent">
+            <!-- 在线能力页签内容 -->
+            <div class="tab-pane fade show active" id="online-services" role="tabpanel" aria-labelledby="online-tab">
+                <!-- 全局 API 配置 (可选) -->
+                {% if show_global_api_config %}
+                <div class="card mb-2 global-config-card">
+                    <div class="card-header py-1" style="background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%); color: white;">
+                        <h6 class="mb-0" style="font-size: 0.9rem; color: white; font-weight: 600;">全局 API 配置 (可选)</h6>
+                    </div>
+                    <div class="card-body py-2">
+                        <div class="row g-2">
+                             <div class="col-md-4">
+                                 <label for="global_appid" class="form-label" style="font-size: 0.8rem; margin-bottom: 2px;">APP ID</label>
+                                 <input type="text" class="form-control form-control-sm" id="global_appid" placeholder="如果填写，将覆盖默认值" style="height: 28px; font-size: 0.8rem;">
+                             </div>
+                             <div class="col-md-4">
+                                 <label for="global_api_key" class="form-label" style="font-size: 0.8rem; margin-bottom: 2px;">API Key</label>
+                                 <input type="text" class="form-control form-control-sm" id="global_api_key" placeholder="如果填写，将覆盖默认值" style="height: 28px; font-size: 0.8rem;">
+                             </div>
+	                             <div class="col-md-4">
+	                                 <label for="global_api_secret" class="form-label" style="font-size: 0.8rem; margin-bottom: 2px;">API Secret</label>
+	                                 <input type="text" class="form-control form-control-sm" id="global_api_secret" placeholder="如果填写，将覆盖默认值" style="height: 28px; font-size: 0.8rem;">
+	                             </div>
+	                         </div>
+	                         <div class="d-flex flex-wrap align-items-center gap-2 mt-2 profile-actions">
+	                             <select class="form-select form-select-sm" id="global_auth_profile_select" style="width: auto; min-width: 220px; height: 28px; font-size: 0.8rem;">
+	                                 <option value="">选择本地配置（按 APPID）</option>
+	                             </select>
+	                             <button type="button" class="btn btn-outline-secondary btn-sm" id="btn_load_global_auth_profile" style="height: 28px; line-height: 1; font-size: 0.8rem;">载入配置</button>
+	                             <button type="button" class="btn btn-outline-primary btn-sm" id="btn_save_global_auth_profile" style="height: 28px; line-height: 1; font-size: 0.8rem;">保存到本地配置</button>
+	                             <span class="small text-muted" id="global_auth_profile_status" style="font-size: 0.75rem;"></span>
+	                         </div>
+	                         <div class="form-text mt-1" style="font-size: 0.7rem;">这些配置将应用于所有在线功能；保存到本地配置时以 APPID 为主键，再次保存会覆盖同 APPID 的配置。</div>
+	                    </div>
+	                </div>
+                {% endif %}
+                <ul class="nav nav-tabs nav-tabs-sub" id="onlineTab" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="iat-tab" data-bs-toggle="tab" data-bs-target="#iat" type="button" role="tab" aria-controls="iat" aria-selected="true">
+                            <i class="fas fa-microphone"></i> 语音听写
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="synthesis-tab" data-bs-toggle="tab" data-bs-target="#synthesis" type="button" role="tab" aria-controls="synthesis" aria-selected="false">
+                            <i class="fas fa-volume-up"></i> 语音合成
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="realtime-tab" data-bs-toggle="tab" data-bs-target="#realtime" type="button" role="tab" aria-controls="realtime" aria-selected="false">
+                            <i class="fas fa-broadcast-tower"></i> 实时转写
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="file-transcription-tab" data-bs-toggle="tab" data-bs-target="#file-transcription" type="button" role="tab" aria-controls="file-transcription" aria-selected="false">
+                            <i class="fas fa-file-audio"></i> 录音文件转写
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="voiceprint-tab" data-bs-toggle="tab" data-bs-target="#voiceprint" type="button" role="tab" aria-controls="voiceprint" aria-selected="false">
+                            <i class="fas fa-fingerprint"></i> 声纹管理
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="fast-interaction-tab" data-bs-toggle="tab" data-bs-target="#fast-interaction" type="button" role="tab" aria-controls="fast-interaction" aria-selected="false">
+                            <i class="fas fa-bolt"></i> 极速交互
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="comprehensive-interaction-tab" data-bs-toggle="tab" data-bs-target="#comprehensive-interaction" type="button" role="tab" aria-controls="comprehensive-interaction" aria-selected="false">
+                            <i class="fas fa-project-diagram"></i> 综合体验
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="image-understanding-tab" data-bs-toggle="tab" data-bs-target="#image-understanding" type="button" role="tab" aria-controls="image-understanding" aria-selected="false">
+                            <i class="fas fa-image"></i> 图片理解
+                        </button>
+                    </li>
+                </ul>
+
+                <div class="tab-content" id="onlineTabContent" style="flex: 1; overflow: visible;">
+                    <div class="tab-pane fade" id="synthesis" role="tabpanel" aria-labelledby="synthesis-tab" style="min-height: 0;">
+                        <div class="text-center p-2">
+                            <div class="spinner-border spinner-border-sm" role="status">
+                                <span class="visually-hidden">加载中...</span>
+                            </div>
+                            <p class="mt-1 mb-0" style="font-size: 0.9rem;">正在加载语音合成...</p>
+                        </div>
+                    </div>
+                    <div class="tab-pane fade" id="realtime" role="tabpanel" aria-labelledby="realtime-tab" style="min-height: 0;">
+                        <div class="text-center p-2">
+                            <div class="spinner-border spinner-border-sm" role="status">
+                                <span class="visually-hidden">加载中...</span>
+                            </div>
+                            <p class="mt-1 mb-0" style="font-size: 0.9rem;">正在加载实时转写...</p>
+                        </div>
+                    </div>
+                    <div class="tab-pane fade show active" id="iat" role="tabpanel" aria-labelledby="iat-tab" style="min-height: 0;">
+                        <div class="text-center p-2">
+                            <div class="spinner-border spinner-border-sm" role="status">
+                                <span class="visually-hidden">加载中...</span>
+                            </div>
+                            <p class="mt-1 mb-0" style="font-size: 0.9rem;">正在加载语音听写...</p>
+                        </div>
+                    </div>
+                    <div class="tab-pane fade" id="file-transcription" role="tabpanel" aria-labelledby="file-transcription-tab" style="min-height: 0;">
+                        <div class="text-center p-2">
+                            <div class="spinner-border spinner-border-sm" role="status">
+                                <span class="visually-hidden">加载中...</span>
+                            </div>
+                            <p class="mt-1 mb-0" style="font-size: 0.9rem;">正在加载录音文件转写...</p>
+                        </div>
+                    </div>
+                    <div class="tab-pane fade" id="voiceprint" role="tabpanel" aria-labelledby="voiceprint-tab" style="min-height: 0;">
+                        <div class="text-center p-2">
+                            <div class="spinner-border spinner-border-sm" role="status">
+                                <span class="visually-hidden">加载中...</span>
+                            </div>
+                            <p class="mt-1 mb-0" style="font-size: 0.9rem;">正在加载声纹管理...</p>
+                        </div>
+                    </div>
+                    <div class="tab-pane fade" id="fast-interaction" role="tabpanel" aria-labelledby="fast-interaction-tab" style="min-height: 0;">
+                        <div class="text-center p-2">
+                            <div class="spinner-border spinner-border-sm" role="status">
+                                <span class="visually-hidden">加载中...</span>
+                            </div>
+                            <p class="mt-1 mb-0" style="font-size: 0.9rem;">正在加载极速交互...</p>
+                        </div>
+                    </div>
+                    <div class="tab-pane fade" id="comprehensive-interaction" role="tabpanel" aria-labelledby="comprehensive-interaction-tab" style="min-height: 0;">
+                        <div class="text-center p-2">
+                            <div class="spinner-border spinner-border-sm" role="status">
+                                <span class="visually-hidden">加载中...</span>
+                            </div>
+                            <p class="mt-1 mb-0" style="font-size: 0.9rem;">正在加载综合体验...</p>
+                        </div>
+                    </div>
+                    <div class="tab-pane fade" id="image-understanding" role="tabpanel" aria-labelledby="image-understanding-tab" style="min-height: 0;">
+                        <div class="text-center p-2">
+                            <div class="spinner-border spinner-border-sm" role="status">
+                                <span class="visually-hidden">加载中...</span>
+                            </div>
+                            <p class="mt-1 mb-0" style="font-size: 0.9rem;">正在加载图片理解...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 私有化引擎能力页签内容 -->
+            <div class="tab-pane fade" id="private-services" role="tabpanel" aria-labelledby="private-tab">
+                <ul class="nav nav-tabs nav-tabs-sub" id="privateTab" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="local-dialect-tab" data-bs-toggle="tab" data-bs-target="#local-dialect" type="button" role="tab" aria-controls="local-dialect" aria-selected="true">
+                            <i class="fas fa-server"></i> 本地多方言转写
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="multilingual-tab" data-bs-toggle="tab" data-bs-target="#multilingual-realtime" type="button" role="tab" aria-controls="multilingual-realtime" aria-selected="false">
+                            <i class="fas fa-language"></i> 多语种转写
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="speaker-enrollment-tab" data-bs-toggle="tab" data-bs-target="#speaker-enrollment" type="button" role="tab" aria-controls="speaker-enrollment" aria-selected="false">
+                            <i class="fas fa-microphone"></i> 声纹注册
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="asrc-transcription-tab" data-bs-toggle="tab" data-bs-target="#asrc-transcription" type="button" role="tab" aria-controls="asrc-transcription" aria-selected="false">
+                            <i class="fas fa-file-audio"></i> 非实时转写
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="realtime-ast-tab" data-bs-toggle="tab" data-bs-target="#realtime-ast" type="button" role="tab" aria-controls="realtime-ast" aria-selected="false">
+                            <i class="fas fa-microphone-alt"></i> 实时转写
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="pri-iat-tab" data-bs-toggle="tab" data-bs-target="#pri-iat" type="button" role="tab" aria-controls="pri-iat" aria-selected="false">
+                            <i class="fas fa-headphones"></i> 语音听写
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="pri-tts-tab" data-bs-toggle="tab" data-bs-target="#pri-tts" type="button" role="tab" aria-controls="pri-tts" aria-selected="false">
+                            <i class="fas fa-volume-up"></i> 语音合成
+                        </button>
+                    </li>
+                </ul>
+
+                <div class="tab-content" id="privateTabContent" style="flex: 1; overflow: visible;">
+                    <div class="tab-pane fade show active" id="local-dialect" role="tabpanel" aria-labelledby="local-dialect-tab" style="min-height: 0;">
+                        <div class="text-center p-2">
+                            <div class="spinner-border spinner-border-sm" role="status">
+                                <span class="visually-hidden">加载中...</span>
+                            </div>
+                            <p class="mt-1 mb-0" style="font-size: 0.9rem;">正在加载本地多方言转写...</p>
+                        </div>
+                    </div>
+                    <div class="tab-pane fade" id="multilingual-realtime" role="tabpanel" aria-labelledby="multilingual-tab" style="min-height: 0;">
+                        <div class="text-center p-2">
+                            <div class="spinner-border spinner-border-sm" role="status">
+                                <span class="visually-hidden">加载中...</span>
+                            </div>
+                            <p class="mt-1 mb-0" style="font-size: 0.9rem;">正在加载多语种转写...</p>
+                        </div>
+                    </div>
+                    <div class="tab-pane fade" id="speaker-enrollment" role="tabpanel" aria-labelledby="speaker-enrollment-tab" style="min-height: 0;">
+                        <div class="text-center p-2">
+                            <div class="spinner-border spinner-border-sm" role="status">
+                                <span class="visually-hidden">加载中...</span>
+                            </div>
+                            <p class="mt-1 mb-0" style="font-size: 0.9rem;">正在加载声纹注册...</p>
+                        </div>
+                    </div>
+                    <div class="tab-pane fade" id="asrc-transcription" role="tabpanel" aria-labelledby="asrc-transcription-tab" style="min-height: 0;">
+                        <div class="text-center p-2">
+                            <div class="spinner-border spinner-border-sm" role="status">
+                                <span class="visually-hidden">加载中...</span>
+                            </div>
+                            <p class="mt-1 mb-0" style="font-size: 0.9rem;">正在加载非实时转写...</p>
+                        </div>
+                    </div>
+                    <div class="tab-pane fade" id="realtime-ast" role="tabpanel" aria-labelledby="realtime-ast-tab" style="min-height: 0;">
+                        <div class="text-center p-2">
+                            <div class="spinner-border spinner-border-sm" role="status">
+                                <span class="visually-hidden">加载中...</span>
+                            </div>
+                            <p class="mt-1 mb-0" style="font-size: 0.9rem;">正在加载实时转写...</p>
+                        </div>
+                    </div>
+                    <div class="tab-pane fade" id="pri-iat" role="tabpanel" aria-labelledby="pri-iat-tab" style="min-height: 0;">
+                        <div class="text-center p-2">
+                            <div class="spinner-border spinner-border-sm" role="status">
+                                <span class="visually-hidden">加载中...</span>
+                            </div>
+                            <p class="mt-1 mb-0" style="font-size: 0.9rem;">正在加载语音听写...</p>
+                        </div>
+                    </div>
+                    <div class="tab-pane fade" id="pri-tts" role="tabpanel" aria-labelledby="pri-tts-tab" style="min-height: 0;">
+                        <div class="text-center p-2">
+                            <div class="spinner-border spinner-border-sm" role="status">
+                                <span class="visually-hidden">加载中...</span>
+                            </div>
+                            <p class="mt-1 mb-0" style="font-size: 0.9rem;">正在加载语音合成...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 识别对比页签内容 -->
+            <div class="tab-pane fade" id="compare-services" role="tabpanel" aria-labelledby="compare-tab">
+                <div class="text-center p-2">
+                    <div class="spinner-border spinner-border-sm" role="status">
+                        <span class="visually-hidden">加载中...</span>
+                    </div>
+                    <p class="mt-1 mb-0" style="font-size: 0.9rem;">正在加载识别对比...</p>
+                </div>
+            </div>
+        </div>
+        </div>
+
+        <div class="footer">
+            <p>© 2025 语音服务平台 | 基于开放平台API</p>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/bootstrap.bundle.min.js') }}"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // iframe配置映射
+            const iframeConfig = {
+                'iat': '/kfpt/iat',
+                'multilingual-realtime': '/kfpt/multilingual-realtime',
+                'synthesis': '/kfpt/synthesis',
+                'realtime': '/kfpt/realtime',
+                'file-transcription': '/kfpt/file_transcription',
+                'voiceprint': '/kfpt/voiceprint',
+                'fast-interaction': '/kfpt/fast-interaction',
+                'comprehensive-interaction': '/kfpt/comprehensive-interaction',
+                'image-understanding': '/kfpt/image-understanding',
+                'local-dialect': '/kfpt/local-dialect',
+                'speaker-enrollment': '/kfpt/speaker-enrollment',
+                'asrc-transcription': '/kfpt/asrc-transcription',
+                'realtime-ast': '/kfpt/realtime-ast',
+                'pri-iat': '/kfpt/pri-iat',
+                'pri-tts': '/kfpt/pri-tts',
+                'compare-services': '/kfpt/tools/compare'
+            };
+
+            // URL路由管理
+            const urlRouter = {
+                // 页签映射关系
+                tabMapping: {
+                    // 在线能力页签
+                    'dialect': { main: 'online-services', sub: 'iat' },
+                    'synthesis': { main: 'online-services', sub: 'synthesis' },
+                    'realtime': { main: 'online-services', sub: 'realtime' },
+                    'rtasr-llm': { main: 'online-services', sub: 'realtime' },
+                    'iat': { main: 'online-services', sub: 'iat' },
+                    'voice-clone': { main: 'online-services', sub: 'synthesis' },
+                    'file-transcription': { main: 'online-services', sub: 'file-transcription' },
+                    'file-transcription-standard': { main: 'online-services', sub: 'file-transcription', ftSub: 'standard' },
+                    'file-transcription-llm': { main: 'online-services', sub: 'file-transcription', ftSub: 'llm' },
+                    'voiceprint': { main: 'online-services', sub: 'voiceprint' },
+                    'fast-interaction': { main: 'online-services', sub: 'fast-interaction' },
+                    'comprehensive-interaction': { main: 'online-services', sub: 'comprehensive-interaction' },
+                    'image-understanding': { main: 'online-services', sub: 'image-understanding' },
+                    'super-smart-tts': { main: 'online-services', sub: 'synthesis' },
+                    // 私有化引擎能力页签
+                    'local-dialect': { main: 'private-services', sub: 'local-dialect' },
+                    'multilingual-realtime': { main: 'private-services', sub: 'multilingual-realtime' },
+                    'speaker-enrollment': { main: 'private-services', sub: 'speaker-enrollment' },
+                    'asrc-transcription': { main: 'private-services', sub: 'asrc-transcription' },
+                    'realtime-ast': { main: 'private-services', sub: 'realtime-ast' },
+                    'pri-iat': { main: 'private-services', sub: 'pri-iat' },
+                    'pri-tts': { main: 'private-services', sub: 'pri-tts' },
+                    // 识别对比页签
+                    'compare-services': { main: 'compare-services', sub: 'compare-services' }
+                },
+
+                // 获取当前URL哈希
+                getCurrentHash: function() {
+                    const hash = window.location.hash.substring(1) || 'iat';
+                    if (hash === 'dialect') return 'iat';
+                    if (hash === 'rtasr-llm') return 'realtime';
+                    if (hash === 'voice-clone' || hash === 'super-smart-tts') return 'synthesis';
+                    return hash;
+                },
+
+                // 设置URL哈希
+                setHash: function(tabId) {
+                    const nextHash = '#' + tabId;
+                    if (window.location.hash === nextHash) {
+                        return;
+                    }
+                    window.history.replaceState(null, '', nextHash);
+                },
+
+                // 根据URL哈希激活对应页签
+                activateTabFromHash: function() {
+                    const hash = this.getCurrentHash();
+                    const tabInfo = this.tabMapping[hash];
+
+                    if (tabInfo) {
+                        console.log(`激活页签: ${hash}, 主页签: ${tabInfo.main}, 子页签: ${tabInfo.sub}`);
+
+                        // 录音文件转写带二级版本（标准/大模型）：先写入共享 localStorage，
+                        // 子页面 iframe 初始化时会读取它决定打开哪个版本；若已加载则用 postMessage 切换。
+                        if (tabInfo.ftSub) {
+                            localStorage.setItem('lastFileTranscriptionSub', tabInfo.ftSub);
+                            const existing = iframeCache.get('file-transcription');
+                            if (existing && existing.contentWindow) {
+                                try {
+                                    existing.contentWindow.postMessage({ type: 'file-transcription:select', sub: tabInfo.ftSub }, '*');
+                                } catch (e) { /* ignore */ }
+                            }
+                        }
+
+                        // 通过 Bootstrap 切换，避免手工清空 active/show 造成内容短暂消失。
+                        const mainTabBtn = document.querySelector(`#mainTab button[data-bs-target="#${tabInfo.main}"]`);
+                        if (mainTabBtn) {
+                            if (!mainTabBtn.classList.contains('active')) {
+                                bootstrap.Tab.getOrCreateInstance(mainTabBtn).show();
+                            }
+                        }
+
+                        // 延迟激活子页签，确保主页签内容已加载
+                        setTimeout(() => {
+                            const subTabSelector = tabInfo.main === 'online-services' ? '#onlineTab' : '#privateTab';
+                            const subBtn = document.querySelector(`${subTabSelector} button[data-bs-target="#${tabInfo.sub}"]`);
+                            if (subBtn) {
+                                if (!subBtn.classList.contains('active')) {
+                                    bootstrap.Tab.getOrCreateInstance(subBtn).show();
+                                } else {
+                                    // 若已是激活态，至少确保 iframe 已显示
+                                    showIframe(tabInfo.sub);
+                                }
+                            }
+
+                            // 移除URL哈希激活时的自动滚动功能
+                        }, 100);
+                    }
+                }
+            };
+
+            // iframe缓存容器
+            const iframeCache = new Map();
+
+            // 按需创建并 mount iframe（懒加载，避免一打开主页就连接所有后端能力）
+            function ensureIframe(tabId) {
+                if (iframeCache.has(tabId)) {
+                    return iframeCache.get(tabId);
+                }
+
+                if (!iframeConfig[tabId]) {
+                    console.error(`页签 ${tabId} 没有对应的iframe配置`);
+                    return null;
+                }
+
+                const tabPane = document.getElementById(tabId);
+                if (!tabPane) {
+                    console.error(`找不到页签容器 ${tabId}`);
+                    return null;
+                }
+
+                console.log(`按需加载 ${tabId} 的iframe`);
+
+                // 清空加载提示
+                tabPane.innerHTML = '';
+
+                // 创建iframe
+                const iframe = document.createElement('iframe');
+                iframe.src = iframeConfig[tabId];
+                iframe.width = '100%';
+                iframe.frameBorder = '0';
+                iframe.style.border = 'none';
+                iframe.style.height = '420px';
+                iframe.style.minHeight = '0';
+                // 显隐由外层 Bootstrap tab-pane 接管，iframe 本身保持稳定挂载。
+                iframe.style.display = 'block';
+                iframe.addEventListener('load', function() {
+                    resizeIframeToContent(iframe);
+                    setTimeout(() => resizeIframeToContent(iframe), 250);
+                    setTimeout(() => resizeIframeToContent(iframe), 900);
+                });
+
+                tabPane.appendChild(iframe);
+                iframeCache.set(tabId, iframe);
+                return iframe;
+            }
+
+            // 显示iframe的函数（按需加载 + 纯CSS切换）
+            function showIframe(tabId) {
+                console.log(`显示页签: ${tabId}`);
+
+                // 目标iframe不存在则即时创建（首次访问时才会发起连接）。
+                // 已创建的iframe保留渲染状态，由外层tab-pane负责显隐，减少切换闪烁。
+                const targetIframe = ensureIframe(tabId);
+                if (targetIframe) {
+                    if (targetIframe.contentDocument?.readyState === 'complete') {
+                        requestAnimationFrame(() => resizeIframeToContent(targetIframe));
+                    }
+                    console.log(`已显示 ${tabId} 页面`);
+                } else {
+                    console.error(`无法显示页签 ${tabId}`);
+                }
+            }
+
+            // 主页签切换处理
+            const mainTabEls = document.querySelectorAll('#mainTab button[data-bs-toggle="tab"]');
+            mainTabEls.forEach(tabEl => {
+                tabEl.addEventListener('shown.bs.tab', event => {
+                    const targetId = event.target.getAttribute('data-bs-target').substring(1);
+
+                    // 获取对应的子页签配置
+                    let config = {
+                        'online-services': {
+                            storageKey: 'lastOnlineSub',
+                            tabContainer: '#onlineTab',
+                            defaultTab: 'iat',
+                            contentContainer: '#onlineTabContent'
+                        },
+                        'private-services': {
+                            storageKey: 'lastPrivateSub',
+                            tabContainer: '#privateTab',
+                            defaultTab: 'local-dialect',
+                            contentContainer: '#privateTabContent'
+                        },
+                        'compare-services': {
+                            storageKey: 'lastCompareSub',
+                            tabContainer: null,
+                            defaultTab: 'compare-services',
+                            contentContainer: '#compareTabContent'
+                        }
+                    }[targetId];
+
+                    // 对于compare-services这种独立页签，直接显示iframe
+                    if (targetId === 'compare-services') {
+                        setTimeout(() => {
+                            showIframe('compare-services');
+                            urlRouter.setHash('compare-services');
+                        }, 100);
+                        return;
+                    }
+
+                    if (!config) return;
+
+                    setTimeout(() => {
+                        // 获取上次选中的子页签ID
+                        const lastSubTabId = localStorage.getItem(config.storageKey);
+
+                        // 确定要激活的子页签
+                        let tabToActivate;
+                        if (lastSubTabId) {
+                            // 尝试找到上次选中的子页签
+                            tabToActivate = document.querySelector(`${config.tabContainer} button[data-bs-target="#${lastSubTabId}"]`);
+                        }
+
+                        // 如果没有找到上次的子页签，使用默认子页签
+                        if (!tabToActivate) {
+                            tabToActivate = document.querySelector(`${config.tabContainer} button[data-bs-target="#${config.defaultTab}"]`);
+                        }
+
+                        if (tabToActivate) {
+                            const targetPaneId = tabToActivate.getAttribute('data-bs-target').substring(1);
+                            if (tabToActivate.classList.contains('active')) {
+                                showIframe(targetPaneId);
+                                urlRouter.setHash(targetPaneId);
+                            } else {
+                                bootstrap.Tab.getOrCreateInstance(tabToActivate).show();
+                            }
+                        }
+                    }, 100);
+
+                    // 移除自动滚动到子页签区域的功能，避免每次切换都滚动
+                });
+            });
+
+            // 子页签切换处理
+            const subTabEls = document.querySelectorAll('#onlineTab button[data-bs-toggle="tab"], #privateTab button[data-bs-toggle="tab"]');
+            subTabEls.forEach(tabEl => {
+                tabEl.addEventListener('shown.bs.tab', event => {
+                    const targetId = event.target.getAttribute('data-bs-target').substring(1);
+                showIframe(targetId);
+                    // 更新URL哈希
+                    urlRouter.setHash(targetId);
+
+                    // 记住每组最近一次选中的子页签
+                    if (event.target.closest('#onlineTab')) {
+                        localStorage.setItem('lastOnlineSub', targetId);
+                    } else if (event.target.closest('#privateTab')) {
+                        localStorage.setItem('lastPrivateSub', targetId);
+                    }
+
+                    // 移除子页签切换时的自动滚动功能
+                });
+            });
+
+            // 监听URL哈希变化
+            window.addEventListener('hashchange', function() {
+                urlRouter.activateTabFromHash();
+            });
+
+            // 页面加载时根据URL哈希激活对应页签
+            urlRouter.activateTabFromHash();
+
+            // 仅按需加载当前激活的iframe（避免预加载造成所有能力都向后端建立连接）
+            setTimeout(() => {
+                const currentHash = urlRouter.getCurrentHash();
+                if (currentHash && iframeConfig[currentHash]) {
+                    showIframe(currentHash);
+                } else {
+                    // 默认显示第一个页签
+                    const firstTabId = Object.keys(iframeConfig)[0];
+                    if (firstTabId) {
+                        showIframe(firstTabId);
+                    }
+                }
+            }, 200);
+
+            function getDocumentHeight(doc) {
+                if (!doc) return 0;
+                const body = doc.body;
+                const html = doc.documentElement;
+                if (!body || !html) return 0;
+
+                const childBottom = Array.from(body.children).reduce((maxBottom, child) => {
+                    const rect = child.getBoundingClientRect();
+                    return Math.max(maxBottom, rect.bottom + (doc.defaultView?.scrollY || 0));
+                }, 0);
+
+                if (childBottom > 0) {
+                    return childBottom;
+                }
+                return Math.max(body.scrollHeight, body.offsetHeight);
+            }
+
+            function getOuterHeight(element) {
+                if (!element) return 0;
+                const rect = element.getBoundingClientRect();
+                const style = window.getComputedStyle(element);
+                return rect.height
+                    + (parseFloat(style.marginTop) || 0)
+                    + (parseFloat(style.marginBottom) || 0);
+            }
+
+            function getViewportFillHeight(iframe) {
+                const container = document.querySelector('.container');
+                const footer = document.querySelector('.footer');
+                const containerStyle = container ? window.getComputedStyle(container) : null;
+                const bottomPadding = containerStyle ? (parseFloat(containerStyle.paddingBottom) || 0) : 0;
+                const footerHeight = getOuterHeight(footer);
+                const iframeTop = iframe.getBoundingClientRect().top;
+                return Math.floor(window.innerHeight - iframeTop - footerHeight - bottomPadding - 4);
+            }
+
+            function clampIframeHeight(height) {
+                return Math.max(360, Math.min(height, 3200));
+            }
+
+            function getTargetIframeHeight(iframe, contentHeight) {
+                const fillHeight = getViewportFillHeight(iframe);
+                return clampIframeHeight(Math.max(contentHeight || 0, fillHeight || 0));
+            }
+
+            function resizeIframeToContent(iframe) {
+                if (!iframe || iframe.style.display === 'none') return;
+
+                try {
+                    const doc = iframe.contentDocument || iframe.contentWindow?.document;
+                    const rawHeight = getDocumentHeight(doc);
+                    const nextHeight = getTargetIframeHeight(iframe, rawHeight + 2);
+                    if (nextHeight > 0 && Math.abs((parseFloat(iframe.style.height) || 0) - nextHeight) > 4) {
+                        iframe.style.height = `${nextHeight}px`;
+                    }
+                    iframe.style.minHeight = '0';
+                    iframe.style.width = '100%';
+                    iframe.style.border = 'none';
+                } catch (error) {
+                    const top = iframe.getBoundingClientRect().top;
+                    iframe.style.height = `${Math.max(420, window.innerHeight - top - 14)}px`;
+                }
+            }
+
+            const resizeIframes = function() {
+                document.querySelectorAll('iframe').forEach(resizeIframeToContent);
+            };
+
+            window.addEventListener('message', function(event) {
+                const data = event.data || {};
+                if (data.type !== 'kfpt:resize-frame' || !data.height) {
+                    return;
+                }
+
+                const frame = Array.from(document.querySelectorAll('iframe'))
+                    .find(iframe => iframe.contentWindow === event.source);
+                if (!frame) {
+                    return;
+                }
+
+                const nextHeight = getTargetIframeHeight(frame, Number(data.height) || 0);
+                frame.style.height = `${nextHeight}px`;
+                frame.style.minHeight = '0';
+            });
+
+            // 页面加载完成后调整iframe高度
+            window.addEventListener('load', function() {
+                resizeIframes();
+            });
+
+            // 监听窗口大小变化
+            window.addEventListener('resize', function() {
+                resizeIframes();
+            });
+
+	            // 全局配置参数处理
+	            const globalConfigIds = ['global_appid', 'global_api_key', 'global_api_secret'];
+	            const globalAuthProfileStorageKey = 'GLOBAL_API_CONFIGS_BY_APPID';
+	            const globalAuthProfileSelect = document.getElementById('global_auth_profile_select');
+	            const globalAuthProfileStatus = document.getElementById('global_auth_profile_status');
+
+	            function getGlobalInputValue(id) {
+	                return document.getElementById(id)?.value.trim() || '';
+	            }
+
+	            function setGlobalInputValue(id, value) {
+	                const input = document.getElementById(id);
+	                if (!input) return;
+	                input.value = value || '';
+	                localStorage.setItem(id, input.value.trim());
+	            }
+
+	            function readGlobalAuthProfiles() {
+	                try {
+	                    const profiles = JSON.parse(localStorage.getItem(globalAuthProfileStorageKey) || '{}');
+	                    return profiles && typeof profiles === 'object' && !Array.isArray(profiles) ? profiles : {};
+	                } catch (e) {
+	                    return {};
+	                }
+	            }
+
+	            function writeGlobalAuthProfiles(profiles) {
+	                localStorage.setItem(globalAuthProfileStorageKey, JSON.stringify(profiles || {}));
+	            }
+
+	            function setGlobalAuthProfileStatus(text) {
+	                if (!globalAuthProfileStatus) return;
+	                globalAuthProfileStatus.textContent = text;
+	                setTimeout(function() {
+	                    globalAuthProfileStatus.textContent = '';
+	                }, 1800);
+	            }
+
+	            function escapeGlobalAuthProfileText(value) {
+	                return String(value || '')
+	                    .replace(/&/g, '&amp;')
+	                    .replace(/"/g, '&quot;')
+	                    .replace(/</g, '&lt;')
+	                    .replace(/>/g, '&gt;');
+	            }
+
+	            function renderGlobalAuthProfiles(selectedAppid) {
+	                if (!globalAuthProfileSelect) return;
+	                const profiles = readGlobalAuthProfiles();
+	                const appids = Object.keys(profiles).sort(function(a, b) {
+	                    const aTime = profiles[a]?.updatedAt || '';
+	                    const bTime = profiles[b]?.updatedAt || '';
+	                    return bTime.localeCompare(aTime) || a.localeCompare(b);
+	                });
+
+	                globalAuthProfileSelect.innerHTML = '<option value="">选择本地配置（按 APPID）</option>' + appids.map(function(appid) {
+	                    const selected = appid === selectedAppid ? ' selected' : '';
+	                    return '<option value="' + escapeGlobalAuthProfileText(appid) + '"' + selected + '>' + escapeGlobalAuthProfileText(appid) + '</option>';
+	                }).join('');
+	            }
+
+	            // 加载保存的配置
+	            globalConfigIds.forEach(id => {
+	                const savedValue = localStorage.getItem(id);
+                if (savedValue) {
+                    const input = document.getElementById(id);
+                    if (input) input.value = savedValue;
+                }
+            });
+
+            // 监听输入变化并保存
+            globalConfigIds.forEach(id => {
+                const input = document.getElementById(id);
+                if (input) {
+                    input.addEventListener('input', function(e) {
+                        localStorage.setItem(id, e.target.value.trim());
+	                    });
+	                }
+	            });
+
+	            renderGlobalAuthProfiles('');
+
+	            document.getElementById('btn_save_global_auth_profile')?.addEventListener('click', function() {
+	                const appid = getGlobalInputValue('global_appid');
+	                if (!appid) {
+	                    setGlobalAuthProfileStatus('请先填写 APP ID');
+	                    return;
+	                }
+
+	                const profiles = readGlobalAuthProfiles();
+	                profiles[appid] = {
+	                    appid: appid,
+	                    api_key: getGlobalInputValue('global_api_key'),
+	                    api_secret: getGlobalInputValue('global_api_secret'),
+	                    updatedAt: new Date().toISOString()
+	                };
+	                writeGlobalAuthProfiles(profiles);
+	                renderGlobalAuthProfiles(appid);
+	                setGlobalAuthProfileStatus('已保存：' + appid);
+	            });
+
+	            document.getElementById('btn_load_global_auth_profile')?.addEventListener('click', function() {
+	                const appid = globalAuthProfileSelect?.value || '';
+	                if (!appid) {
+	                    setGlobalAuthProfileStatus('请选择本地配置');
+	                    return;
+	                }
+
+	                const profile = readGlobalAuthProfiles()[appid];
+	                if (!profile) {
+	                    renderGlobalAuthProfiles('');
+	                    setGlobalAuthProfileStatus('配置不存在');
+	                    return;
+	                }
+
+	                setGlobalInputValue('global_appid', profile.appid || appid);
+	                setGlobalInputValue('global_api_key', profile.api_key || '');
+	                setGlobalInputValue('global_api_secret', profile.api_secret || '');
+	                setGlobalAuthProfileStatus('已载入：' + appid);
+	            });
+
+	            // 监听页签切换时也调整高度
+	            document.addEventListener('shown.bs.tab', function() {
+                setTimeout(function() {
+                    resizeIframes();
+                }, 100);
+            });
+        });
+    </script>
+</body>
+</html>
